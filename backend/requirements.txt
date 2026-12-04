@@ -1,0 +1,6 @@
+python-dotenv
+httpx
+beautifulsoup4
+google-genai
+psycopg[binary]
+pgvector

@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CallWatch 프로젝트 기획서 초안</title>
+<style>
+/* 레이아웃: 왼쪽 고정 목차(스크롤 연동) + 오른쪽 본문. 좁은 화면에서는 목차가 상단 가로 목록으로 바뀐다.
+   판정 상태색(이행/부분/미이행/보류)은 강조색과 분리. */
+:root{
+  --bg:#f5f6f9; --surface:#ffffff; --ink:#151a26; --muted:#586173; --line:#dde1e9;
+  --accent:#2b3f9e; --accent-soft:#e8ebf8;
+  --ok:#17735a; --ok-bg:#e0f2eb; --warn:#8f5b00; --warn-bg:#fbeed3;
+  --bad:#b0302b; --bad-bg:#fae2e0; --hold:#586173; --hold-bg:#ebedf2;
+  --display:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --body:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#10131a; --surface:#181c26; --ink:#e8ebf2; --muted:#9ba4b6; --line:#2c3242;
+    --accent:#98a8ff; --accent-soft:#222a4a;
+    --ok:#62d1b0; --ok-bg:#12332a; --warn:#f0bd5e; --warn-bg:#3a2c0e;
+    --bad:#f28d87; --bad-bg:#3d1a18; --hold:#9ba4b6; --hold-bg:#262b38;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#10131a; --surface:#181c26; --ink:#e8ebf2; --muted:#9ba4b6; --line:#2c3242;
+  --accent:#98a8ff; --accent-soft:#222a4a;
+  --ok:#62d1b0; --ok-bg:#12332a; --warn:#f0bd5e; --warn-bg:#3a2c0e;
+  --bad:#f28d87; --bad-bg:#3d1a18; --hold:#9ba4b6; --hold-bg:#262b38;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.7}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{text-wrap:balance;margin:0}
+h1{font-family:var(--display);font-size:clamp(26px,3.8vw,38px);line-height:1.25;font-weight:700}
+h2{font-family:var(--display);font-size:24px;font-weight:700;line-height:1.35}
+h3{font-size:17px;font-weight:600}
+p{margin:0;max-width:none}
+ul,ol{margin:0;padding-left:20px;max-width:none}
+li+li{margin-top:4px}
+.mono{font-family:var(--mono);font-size:13px}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+
+/* 전체 골격 */
+.shell{max-width:1240px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;align-items:start}
+.side{position:sticky;top:0;max-height:100vh;overflow-y:auto;padding:28px 0 28px}
+.side .svc{font-family:var(--display);font-weight:700;font-size:15px;line-height:1.4;padding-bottom:14px;margin-bottom:12px;border-bottom:2px solid var(--ink)}
+.toc{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-width:none}
+.toc li{margin:0}
+.toc a{display:flex;gap:10px;align-items:baseline;padding:6px 10px;border-left:3px solid transparent;text-decoration:none;color:var(--muted);font-size:14.5px;line-height:1.45;border-radius:0 6px 6px 0}
+.toc a .n{font-family:var(--mono);font-size:12px;flex:none}
+.toc a:hover{color:var(--ink);background:var(--surface)}
+.toc a.on{color:var(--accent);border-left-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.toc .sub{list-style:none;margin:0;padding:0 0 4px 0;max-width:none}
+.toc .sub a{padding:3px 10px 3px 34px;font-size:13.5px}
+.main{padding:32px 0 72px;display:flex;flex-direction:column;gap:44px;min-width:0}
+@media (max-width:860px){
+  .shell{grid-template-columns:1fr;gap:0}
+  .side{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;max-height:none;border-bottom:1px solid var(--line)}
+  .side .svc{display:none}
+  .toc{flex-direction:row;overflow-x:auto;gap:4px}
+  .toc a{white-space:nowrap;border-left:0;border-radius:999px;padding:4px 10px}
+  .toc .sub{display:none}
+  html{scroll-padding-top:64px}
+}
+
+/* 문서 헤더 */
+.dochead{display:flex;flex-direction:column;gap:16px;border-bottom:2px solid var(--ink);padding-bottom:24px}
+.meta{display:flex;flex-wrap:wrap;gap:8px 20px;font-family:var(--mono);font-size:13px;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:500}
+.lede{font-size:18px;color:var(--muted);max-width:none}
+
+section{display:flex;flex-direction:column;gap:16px}
+.sec-no{font-family:var(--mono);font-size:13px;color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.callout{border-left:4px solid var(--accent);background:var(--accent-soft);padding:14px 18px;border-radius:0 8px 8px 0}
+.callout p{max-width:none}
+
+/* 표 */
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:13px;color:var(--muted);background:var(--bg);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.role{white-space:nowrap;min-width:150px;font-weight:600;background:var(--bg);border-right:1px solid var(--line)}
+table.data{min-width:860px}
+
+/* 상태 표시 */
+.pill{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-bg)}
+.pill.warn{color:var(--warn);background:var(--warn-bg)}
+.pill.bad{color:var(--bad);background:var(--bad-bg)}
+.pill.hold{color:var(--hold);background:var(--hold-bg)}
+
+/* 문제와 목적: 층 구조 */
+.layers{display:flex;flex-direction:column;gap:0}
+.layer{display:grid;grid-template-columns:150px minmax(0,1fr);background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.layer .lab{background:var(--accent-soft);color:var(--accent);padding:18px 16px;display:flex;flex-direction:column;gap:2px;justify-content:center}
+.layer .lab .k{font-family:var(--mono);font-size:12px}
+.layer .lab strong{font-size:16px}
+.layer .txt{padding:18px 20px;display:flex;flex-direction:column;gap:6px;justify-content:center;min-height:104px}
+.layer .txt p,.layer .txt ul{max-width:none;font-size:14.5px}
+.down{align-self:center;color:var(--accent);font-size:18px;line-height:1;padding:6px 0}
+@media (max-width:560px){.layer{grid-template-columns:1fr}.layer .txt{min-height:0}}
+
+/* 아키텍처 */
+.arch{display:flex;flex-direction:column;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px}
+.tier{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:stretch;border:1px dashed var(--line);border-radius:8px;padding:12px}
+.tier.offline{border-color:var(--accent)}
+.tier .th{display:flex;flex-direction:column;gap:4px;justify-content:center}
+.tier .th strong{font-size:15px}
+.tier .th .where{font-family:var(--mono);font-size:11.5px;color:var(--muted);line-height:1.45}
+.comps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.comp{border:1px solid var(--line);border-radius:6px;padding:9px 11px;background:var(--bg);display:flex;flex-direction:column;gap:3px}
+.comp b{font-size:14px;font-weight:600}
+.comp span{font-size:12.5px;color:var(--muted);line-height:1.5}
+.comp.ai{border-color:var(--accent);background:var(--accent-soft)}
+.flow{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--accent);font-size:13px;padding:6px 0;font-family:var(--mono)}
+.flow::before{content:"↓";font-size:18px;font-family:var(--body)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;border:1px solid var(--line);background:var(--bg)}
+.legend i.ai{border-color:var(--accent);background:var(--accent-soft)}
+.legend i.off{border:1px dashed var(--accent);background:transparent}
+@media (max-width:560px){.tier{grid-template-columns:1fr}}
+
+/* UI 목업 */
+.mock{border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+.mock-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--bg)}
+.mock-bar .brand{font-family:var(--display);font-weight:700}
+.fake-input{flex:1 1 200px;border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:var(--surface);font-size:14px;color:var(--muted)}
+.tag-sample{font-size:12px;font-weight:600;color:var(--warn);background:var(--warn-bg);padding:2px 8px;border-radius:4px}
+.mock-body{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.mock-main{padding:16px;display:flex;flex-direction:column;gap:14px;border-right:1px solid var(--line)}
+.mock-side{padding:16px;display:flex;flex-direction:column;gap:12px}
+@media (max-width:980px){.mock-body{grid-template-columns:1fr}.mock-main{border-right:0;border-bottom:1px solid var(--line)}}
+.score{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px}
+.score div{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.score b{display:block;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.2}
+.score span{font-size:12.5px;color:var(--muted)}
+.bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--hold-bg)}
+.bar i{display:block}
+.bar .b-ok{background:var(--ok)} .bar .b-warn{background:var(--warn)} .bar .b-bad{background:var(--bad)} .bar .b-hold{background:var(--hold)}
+.glist{display:flex;flex-direction:column;gap:6px}
+.gitem{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-family:var(--body)}
+.gitem:hover{border-color:var(--accent)}
+.gitem:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.gitem[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.gitem .t{font-size:14.5px;font-weight:500}
+.gitem .s{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.ev h4{margin:0;font-size:13px;color:var(--muted);font-weight:600}
+.ev blockquote{margin:0;padding:8px 12px;border-left:3px solid var(--line);font-size:14px;background:var(--bg);border-radius:0 6px 6px 0}
+.ev .src{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:0}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-variant-numeric:tabular-nums}
+
+
+/* v3 추가: 화면 흐름, 링크 버튼 */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.step{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.step .k{font-family:var(--mono);font-size:12px;color:var(--accent)}
+.step strong{font-size:15px}
+.step span.d{font-size:13.5px;color:var(--muted);line-height:1.55}
+.cta{display:inline-block;align-self:flex-start;background:var(--accent);color:var(--surface);text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px}
+.cta:hover{opacity:.9}
+
+/* 기획서 추가: 간트, 비교 표시 */
+.gantt{display:grid;grid-template-columns:150px repeat(10,minmax(44px,1fr));gap:4px;align-items:center;min-width:680px;font-size:13px}
+.gantt .hd{font-family:var(--mono);font-size:11.5px;color:var(--muted);text-align:center}
+.gantt .hd.we{opacity:.55}
+.gantt .nm{font-weight:600;padding-right:8px}
+.gantt .bar{background:var(--accent-soft);border:1px solid var(--accent);border-radius:6px;padding:4px 8px;font-size:12.5px;line-height:1.4;color:var(--ink)}
+.gantt .bar.demo{background:var(--warn-bg);border-color:var(--warn)}
+.ganttbox{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:16px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.part{border-top:3px solid var(--accent)}
+footer{border-top:1px solid var(--line);padding-top:20px;font-size:13.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="side">
+  <div class="svc">CallWatch<br>프로젝트 기획서</div>
+  <nav aria-label="목차">
+    <ol class="toc" id="toc">
+      <li><a href="#summary"><span class="n">01</span>요약</a></li>
+      <li><a href="#goal"><span class="n">02</span>프로젝트 목표</a></li>
+      <li><a href="#background"><span class="n">03</span>프로젝트 배경</a></li>
+      <li><a href="#expect"><span class="n">04</span>기대 산출물·성능·품질</a>
+        <ol class="sub"><li><a href="#expect-out">산출물</a></li><li><a href="#expect-perf">성능</a></li><li><a href="#expect-qual">품질</a></li></ol></li>
+      <li><a href="#arch"><span class="n">05</span>시스템 아키텍처</a>
+        <ol class="sub">
+          <li><a href="#arch-flow">데이터 플로우</a></li>
+          <li><a href="#arch-tx">트랜잭션</a></li>
+          <li><a href="#arch-wf">워크플로우</a></li>
+          <li><a href="#arch-abs">추상화 구조</a></li>
+        </ol>
+      </li>
+      <li><a href="#stack"><span class="n">06</span>적용 스택</a>
+        <ol class="sub"><li><a href="#stack-db">DB 모델</a></li></ol>
+      </li>
+      <li><a href="#source"><span class="n">07</span>데이터 소스</a></li>
+      <li><a href="#edgar"><span class="n">08</span>SEC EDGAR 기술 검토</a>
+        <ol class="sub">
+          <li><a href="#edgar-shape">데이터 형태</a></li>
+          <li><a href="#edgar-fit">적합성 판정</a></li>
+          <li><a href="#edgar-alt">대안</a></li>
+        </ol>
+      </li>
+      <li><a href="#size"><span class="n">09</span>리소스 추정</a>
+        <ol class="sub">
+          <li><a href="#size-db">저장공간</a></li>
+          <li><a href="#size-gpu">임베딩 GPU</a></li>
+          <li><a href="#size-plat">플랫폼 검토</a></li>
+        </ol>
+      </li>
+      <li><a href="#parts"><span class="n">10</span>개발 영역 (4개 파트)</a></li>
+      <li><a href="#lead"><span class="n">11</span>개발 리드타임</a></li>
+      <li><a href="#decide"><span class="n">12</span>팀 결정 사항</a></li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="main">
+<header class="dochead">
+  <div class="meta">
+    <span>문서ID <b>BSL-CW-PLN-001</b></span>
+    <span>버전 <b>v2.0</b></span>
+    <span>상태 <b>DRAFT</b> (팀 검토 전)</span>
+    <span>최종변경코드 <b>CR-20261128-004</b></span>
+    <span>작성일 <b>2026-11-28</b></span>
+  </div>
+  <h1>CallWatch 프로젝트 기획서 초안</h1>
+  <p class="lede">미국 상장사의 가이던스를 KPI로 삼아 이후 공시와 실적으로 이행 여부를 확인하고, 투자자가 포트폴리오 기업을 모니터링하고 리스크를 관리할 정보를 제공한다. 금융빅데이터분석실습 팀 프로젝트.</p>
+</header>
+
+<section id="summary">
+  <span class="sec-no">01</span>
+  <h2>요약</h2>
+  <div class="callout"><p><strong>미국 상장사의 가이던스와 경영진 발언을 SEC 공시에서 파싱해 KPI로 만들고, 주 1~2회 정기 갱신으로 이행 여부와 포트폴리오 리스크를 보여주는 서비스를 만든다.</strong></p></div>
+  <div class="grid3">
+    <div class="card stack"><h3>기대 수준</h3><p class="small">수치 가이던스의 추출 정밀도 90% 이상, 수치 판정 일치율 95% 이상을 목표로 한다. 점수에 반영되는 가이던스는 추출분의 절반 안팎으로 예상한다. 근거는 04장에 있다.</p></div>
+    <div class="card stack"><h3>SEC EDGAR는 핵심에 적합</h3><p class="small">전사 GAAP 실적, 실적 보도자료와 10-K의 경영진 서술, 정기 갱신은 무료 API로 충분하다. 비GAAP 실적, 사업부문 실적, 외국 기업의 분기 실적은 보완이 필요하다.</p></div>
+    <div class="card stack"><h3>저장공간은 종목 수가 결정</h3><p class="small">종목 1개(2년치)에 약 25MB가 든다. 주요 8종목은 약 0.2GB로 무료 등급에 들어가고, 무료 한도는 약 20종목이다. 임베딩은 상시 GPU 없이 무료 GPU 배치로 처리한다.</p></div>
+  </div>
+  <p class="small muted">현재 구현 수준은 공개 저장소(2026-11-25 커밋)의 README와 백엔드 코드, 아이디어 공유 페이지를 읽고 파악했다. 성능·품질 수치, 저장공간, 리드타임은 가정에 기반한 추정이며 평가 세트와 실측으로 확인해야 한다.</p>
+</section>
+
+<section id="goal">
+  <span class="sec-no">02</span>
+  <h2>프로젝트 목표</h2>
+  <p>미국 증권시장 상장 기업이 제시한 가이던스를 KPI로 정의하고, 이후의 기업 활동 정보(공시, 실적)가 그 가이던스대로 이행되는지 확인한다. 이용자인 투자자는 자신의 포트폴리오 기업을 모니터링하고 리스크를 관리할 정보를 얻는다.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>목표</th><th>성공 기준(초안)</th></tr></thead>
+    <tbody>
+      <tr><td>가이던스를 KPI로 전환</td><td>8-K·10-K·6-K 문서의 수치 가이던스를 지표·기간·범위로 구조화하고, 전략·성장 방향에 관한 경영진 서술을 요약해 함께 제공</td></tr>
+      <tr><td>이행 여부 확인</td><td>결과가 나온 가이던스는 이행·미이행 판정, 진행 중인 연간 가이던스는 진행률 신호 제공. 판정마다 근거 문서 링크 1건 이상</td></tr>
+      <tr><td>포트폴리오 모니터링</td><td>주 1~2회 정기 갱신으로 보유 종목의 새 공시를 반영하고, 판정이 바뀐 항목을 한 화면에 표시</td></tr>
+      <tr><td>종목 범위</td><td>미국 증시 상장 종목 전체를 검색할 수 있고, SEC EDGAR에 데이터가 있는 종목에 서비스를 제공. 그 외는 "서비스 외 기업"으로 표시</td></tr>
+      <tr><td>리스크 관리 정보</td><td>종목별 리스크 등급과 포트폴리오 가중 점수 제공. 산정 규칙을 화면에 공개</td></tr>
+      <tr><td>과제 요건 충족</td><td>비정형 문서 임베딩, 벡터DB 검색, RAG, 경량 LLM 비교 결과를 시연</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="background">
+  <span class="sec-no">03</span>
+  <h2>프로젝트 배경</h2>
+  <div class="layers">
+    <div class="layer"><div class="lab"><span class="k">1단</span><strong>문제</strong></div><div class="txt"><p>투자자는 경영진의 전망을 듣고 투자하지만 그 전망이 지켜졌는지 확인하기 어렵다. 가이던스는 보도자료와 연차보고서에 문장으로 있고, 실적은 몇 달 뒤 공시에 숫자로 따로 나온다. 회사마다 회계연도도 다르다.</p></div></div>
+    <span class="down" aria-hidden="true">↓</span>
+    <div class="layer"><div class="lab"><span class="k">2단</span><strong>기존 서비스의 한계</strong></div><div class="txt"><p>무료 서비스는 대개 시장 컨센서스 대비 서프라이즈를 보여준다. 회사가 스스로 내놓은 약속과 실적을 대조해 주지는 않는다.</p></div></div>
+    <span class="down" aria-hidden="true">↓</span>
+    <div class="layer"><div class="lab"><span class="k">3단</span><strong>대상 사용자</strong></div><div class="txt"><ul><li>미국 주식을 직접 보유한 개인 투자자</li><li>기업을 분석하는 금융 실무자와 MBA 학생</li></ul></div></div>
+    <span class="down" aria-hidden="true">↓</span>
+    <div class="layer"><div class="lab"><span class="k">4단</span><strong>지금 가능한 이유</strong></div><div class="txt"><p>SEC가 공시 목록과 XBRL 재무 수치를 무료 API로 제공하고, LLM이 긴 원문에서 가이던스 문장을 구조화할 수 있게 되었다. 팀은 이 조합이 동작함을 1차 초안으로 확인했다.</p></div></div>
+  </div>
+</section>
+
+<section id="expect">
+  <span class="sec-no">04</span>
+  <h2>기대 산출물·성능·품질</h2>
+  <p>아래 수치는 측정값이 아니라 설계와 현재 프로토타입에서 추정한 기대 수준이다. 항목마다 근거를 적었고, 데모 전에 평가 세트 50건과 실측으로 확인한다.</p>
+
+  <h3 id="expect-out">산출물</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>산출물</th><th>내용</th><th>완료 기준</th></tr></thead>
+    <tbody>
+      <tr><td>웹 서비스</td><td>주요 종목, 종목 약속 장부, 포트폴리오(전 종목 검색), 모니터링 피드, 리스크 화면, 근거 기반 질의응답</td><td>배포 주소에서 시연 시나리오가 끝까지 동작</td></tr>
+      <tr><td>API</td><td>리포트, 포트폴리오, 종목 검색, 리스크, 질의응답. Swagger 문서 포함</td><td>화면이 쓰는 모든 경로가 문서에 있음</td></tr>
+      <tr><td>데이터 파이프라인</td><td>주 1~2회 정기 수집, 문서 파싱, 가이던스 추출, 임베딩, 판정 갱신</td><td>정기 실행 1회가 사람 개입 없이 완료되고 실행 기록이 남음</td></tr>
+      <tr><td>데이터베이스</td><td>정규화 테이블과 벡터 테이블(pgvector)</td><td>가이던스와 판정을 이력과 함께 조회 가능</td></tr>
+      <tr><td>평가 자료</td><td>평가 세트 50건, 경량 LLM 비교표, 회귀 테스트</td><td>모델 선정 근거를 수치로 제시</td></tr>
+      <tr><td>문서</td><td>판정 규칙서, 리스크 산식, 테이블 정의서, 발표 자료</td><td>화면의 "판정 방법"과 내용이 일치</td></tr>
+    </tbody></table></div>
+
+  <h3 id="expect-perf">성능</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>항목</th><th>기대 수준</th><th>추정 근거</th></tr></thead>
+    <tbody>
+      <tr><td>저장된 종목 조회</td><td>1초 이내. 서버가 절전 상태면 첫 접속에 약 30초</td><td>미리 계산한 결과를 DB에서 읽기만 한다. 30초는 현재 프로토타입이 안내하는 무료 서버 기동 시간이다</td></tr>
+      <tr><td>새 종목의 첫 분석</td><td>종목당 1~3분</td><td>최근 실적 발표 8건 기준 SEC 요청이 30~40회이고 상한이 초당 10회라 수집은 수십 초다. 나머지는 문서 파싱과 LLM 호출 약 8회(회당 수 초)다</td></tr>
+      <tr><td>정기 갱신 1회</td><td>주요 8종목 10~20분, 50종목 1~2시간</td><td>종목당 1~3분을 순차 실행한 값. 바뀐 문서가 없는 종목은 건너뛰어 더 짧아진다</td></tr>
+      <tr><td>갱신 지연</td><td>주 2회면 공시 후 최대 4일, 주 1회면 최대 7일</td><td>정기 실행 간격에서 나오는 값. 실적 발표는 분기 1회라 데모에는 충분하다</td></tr>
+      <tr><td>질의응답 1건</td><td>5~10초</td><td>질문 임베딩과 벡터 검색은 1초 안팎이고, 대부분이 LLM 답변 생성 시간이다</td></tr>
+      <tr><td>임베딩 처리량</td><td>GPU 1대로 초당 약 100문단</td><td>09장의 가정. 8종목 2년치를 약 2분에 처리한다</td></tr>
+      <tr><td>동시 이용</td><td>시연 수준(동시 수 명)</td><td>무료 API 서버가 CPU 0.1개, 메모리 512MB다. 조회는 가볍지만 새 종목 분석은 한 번에 1건씩 처리한다</td></tr>
+    </tbody></table></div>
+
+  <h3 id="expect-qual">품질</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>항목</th><th>기대 수준</th><th>추정 근거</th></tr></thead>
+    <tbody>
+      <tr><td>수치 가이던스 추출 정밀도</td><td><span class="pill ok">높음</span> 90% 이상</td><td>LLM 결과는 인용문이 원문에 있고 수치가 일치할 때만 채택한다. 지어낸 가이던스가 들어갈 경로가 막혀 있다</td></tr>
+      <tr><td>수치 가이던스 추출 재현율</td><td><span class="pill warn">중간</span> 60~80%</td><td>표 형식 전망, "mid-single digits" 같은 모호한 표현, 보도자료에 수치를 싣지 않는 회사는 놓친다. 프로토타입의 알려진 한계다</td></tr>
+      <tr><td>점수에 반영되는 비율</td><td><span class="pill warn">중간</span> 추출분의 40~60%</td><td>비GAAP·사업부문 가이던스는 참고로만 표시한다. 프로토타입에서 주요 8종목 중 5종목만 신뢰도가 산출되었다</td></tr>
+      <tr><td>수치 판정 일치율</td><td><span class="pill ok">높음</span> 95% 이상</td><td>판정은 XBRL 값으로 하는 계산이라 LLM 오류가 끼지 않는다. 남는 위험은 회계 기간 정렬과 태그 매핑이며 실데이터 회귀 테스트 40건으로 관리한다</td></tr>
+      <tr><td>전략·성장 방향 서술의 요약</td><td><span class="pill warn">중간</span> 원문 인용 포함률 100%, 요약 적절성은 표본 검수</td><td>10-K와 보도자료의 경영진 서술은 정형화되지 않아 LLM 요약에 의존한다. 요약마다 원문 문단을 함께 보여 검증할 수 있게 한다</td></tr>
+      <tr><td>정성·일정 가이던스 판정</td><td><span class="pill bad">낮음</span> 팀 판정과 일치율 75% 목표</td><td>유사도 검색으로 찾은 근거를 LLM이 판독한다. 수치가 없어 오판 가능성이 높으므로 데모에서는 참고로만 표시한다</td></tr>
+      <tr><td>질의응답의 근거성</td><td><span class="pill ok">높음</span> 답변마다 출처 1건 이상</td><td>검색된 문단만 근거로 쓰고 근거가 없으면 답하지 않도록 지시한다. 다른 종목 문서는 검색 대상에서 제외한다</td></tr>
+      <tr><td>종목 범위</td><td>검색은 미국 상장 종목 전체, 서비스는 SEC에 실적 데이터가 있는 종목</td><td>국내 기업(10-K 제출)은 분기 판정까지 가능하다. 외국 기업(6-K 제출)은 실적 수치가 연 1회라 판정이 제한된다</td></tr>
+    </tbody></table></div>
+  <p class="small"><strong>확인 방법.</strong> 팀이 정답을 단 평가 세트 50건(추출 30건, 판정 20건)으로 정밀도·재현율·일치율을 잰다. 성능은 정기 갱신의 실행 기록에서 종목당 소요 시간을 집계한다.</p>
+</section>
+
+<section id="arch">
+  <span class="sec-no">05</span>
+  <h2>시스템 아키텍처</h2>
+  <p>현재 구조(React, FastAPI, PostgreSQL)를 유지하고 수집 스케줄러, 임베딩·벡터 검색, 리스크 엔진을 더한다. 색이 칠해진 요소가 새로 추가하거나 바꾸는 부분이다.</p>
+
+  <h3 id="arch-flow">데이터 플로우</h3>
+  <div class="arch" role="img" aria-label="6계층 데이터 플로우: 데이터 소스, 수집·전처리, AI 처리, 분석 엔진, 저장소, 서비스와 화면">
+    <div class="tier"><div class="th"><strong>데이터 소스</strong><span class="where">외부</span></div><div class="comps">
+      <div class="comp"><b>SEC 공시 목록</b><span>submissions API: 8-K, 10-Q, 10-K, 6-K</span></div>
+      <div class="comp"><b>SEC 공시 원문</b><span>보도자료와 경영진 서술, 10-K 사업·MD&amp;A 절</span></div>
+      <div class="comp"><b>SEC XBRL</b><span>companyfacts: 실적 수치</span></div>
+      <div class="comp"><b>상장 종목 목록</b><span>티커 검색용 디렉터리</span></div>
+      <div class="comp"><b>주가</b><span>yfinance, Stooq</span></div></div></div>
+    <div class="flow">HTTP 수집 (초당 10회 이하)</div>
+    <div class="tier offline"><div class="th"><strong>수집·전처리</strong><span class="where">주 1~2회 배치</span></div><div class="comps">
+      <div class="comp ai"><b>스케줄러</b><span>주 1~2회 보유·주요 종목을 정기 갱신</span></div>
+      <div class="comp"><b>EDGAR 커넥터</b><span>티커→CIK, 공시 목록, 원문</span></div>
+      <div class="comp ai"><b>파서</b><span>HTML→텍스트, Outlook·경영진 발언·사업·MD&amp;A 절 분리</span></div>
+      <div class="comp"><b>청커</b><span>문단 분할, 종목·기간 메타데이터</span></div></div></div>
+    <div class="flow">정제된 문단과 수치</div>
+    <div class="tier offline"><div class="th"><strong>AI 처리</strong><span class="where">배치 + 요청 시</span></div><div class="comps">
+      <div class="comp"><b>가이던스 추출</b><span>규칙으로 거르고 LLM이 JSON으로 구조화, 원문 대조 검증</span></div>
+      <div class="comp ai"><b>전략 서술 요약</b><span>경영진 발언과 성장 방향을 LLM이 요약</span></div>
+      <div class="comp ai"><b>임베딩</b><span>문단을 벡터로 변환해 벡터DB에 저장</span></div>
+      <div class="comp ai"><b>근거 매칭</b><span>가이던스와 이후 공시 문단의 유사도 검색</span></div>
+      <div class="comp"><b>질의응답(RAG)</b><span>검색한 문단만 근거로 답변, 출처 번호</span></div></div></div>
+    <div class="flow">가이던스 KPI와 근거 후보</div>
+    <div class="tier offline"><div class="th"><strong>분석 엔진</strong><span class="where">규칙 기반 계산</span></div><div class="comps">
+      <div class="comp"><b>회계 달력 정렬</b><span>기간 표현을 실제 기간과 XBRL 값에 연결</span></div>
+      <div class="comp"><b>이행 판정</b><span>상회·범위 내·하회, 대기, 참고</span></div>
+      <div class="comp ai"><b>진행률 신호</b><span>연간 가이던스의 누적 실적 대 경과율</span></div>
+      <div class="comp"><b>신뢰도</b><span>이행률과 이탈 강도</span></div>
+      <div class="comp ai"><b>리스크 등급</b><span>발생가능성 × 영향도</span></div></div></div>
+    <div class="flow">판정·점수 저장</div>
+    <div class="tier"><div class="th"><strong>저장소</strong><span class="where">PostgreSQL</span></div><div class="comps">
+      <div class="comp ai"><b>정규화 테이블</b><span>기업, 공시, 가이던스, 실적, 판정, 점수</span></div>
+      <div class="comp ai"><b>벡터 테이블</b><span>pgvector: 문단 임베딩</span></div>
+      <div class="comp"><b>사용자 데이터</b><span>포트폴리오</span></div></div></div>
+    <div class="flow">조회 · 벡터 검색</div>
+    <div class="tier"><div class="th"><strong>서비스와 화면</strong><span class="where">FastAPI · React</span></div><div class="comps">
+      <div class="comp"><b>REST API · SSE</b><span>리포트, 포트폴리오, 분석 진행 스트리밍</span></div>
+      <div class="comp"><b>종목 약속 장부</b><span>가이던스, 판정, 근거</span></div>
+      <div class="comp ai"><b>종목 검색</b><span>전 종목 검색, 서비스 대상 표시</span></div>
+      <div class="comp ai"><b>모니터링 피드</b><span>정기 갱신에서 바뀐 판정</span></div>
+      <div class="comp ai"><b>리스크 화면</b><span>등급, 매트릭스, 점검 순서</span></div></div></div>
+  </div>
+  <div class="legend"><span><i class="off"></i>배치로 실행하는 계층</span><span><i class="ai"></i>새로 추가하거나 바꾸는 요소</span><span><i></i>현재 구현된 요소</span></div>
+
+  <h3 id="arch-tx">트랜잭션</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>트랜잭션</th><th>시작</th><th>읽기</th><th>쓰기</th><th>일관성 규칙</th></tr></thead>
+    <tbody>
+      <tr><td>공시 수집</td><td>스케줄러(주 1~2회)</td><td>SEC 공시 목록</td><td>filing, document_chunk</td><td>접수번호(accession)를 키로 중복 수집 방지</td></tr>
+      <tr><td>가이던스 등록</td><td>공시 수집 직후(같은 배치)</td><td>8-K 보도자료, 10-K, 6-K</td><td>guidance, guidance_revision</td><td>원문에 인용문이 있고 수치가 맞을 때만 저장. 같은 지표·기간의 새 값은 수정 이력으로 추가</td></tr>
+      <tr><td>실적 반영</td><td>공시 수집 직후(같은 배치)</td><td>XBRL 수치</td><td>actual</td><td>최초 보고값을 보존하고 정정값은 별도 행</td></tr>
+      <tr><td>판정 갱신</td><td>실적 반영 직후</td><td>guidance, actual</td><td>verdict, score</td><td>판정과 점수를 한 트랜잭션으로 갱신. 이전 판정은 이력으로 남김</td></tr>
+      <tr><td>종목 검색</td><td>사용자</td><td>company(상장 종목 목록)</td><td>없음</td><td>서비스 대상 여부를 함께 반환. 목록은 정기 배치에서 갱신</td></tr>
+      <tr><td>포트폴리오 저장</td><td>사용자</td><td>입력 표·CSV, 검색 결과</td><td>portfolio, holding</td><td>사용자(브라우저 id 또는 계정)별로 분리. 서비스 외 기업은 비중 계산에만 포함</td></tr>
+      <tr><td>질의응답</td><td>사용자</td><td>document_chunk(벡터 검색), 판정</td><td>사용량 기록</td><td>읽기 전용. 하루 사용 한도 적용</td></tr>
+    </tbody></table></div>
+
+  <h3 id="arch-wf">워크플로우</h3>
+  <div class="grid2">
+    <div class="card stack"><h3>배치: 주 1~2회 정기 갱신</h3><ol class="small">
+      <li>스케줄러가 정해진 요일에 수집 API를 호출한다.</li>
+      <li>주요 종목과 사용자가 등록한 종목의 공시 목록을 받아, 저장된 접수번호와 비교해 새 문서만 고른다.</li>
+      <li>8-K·6-K의 보도자료와 10-K에서 가이던스와 경영진 서술을 추출하고, XBRL 실적을 반영한다.</li>
+      <li>새 문단을 임베딩하고, 해당 종목의 판정·신뢰도·리스크 등급을 다시 계산한다.</li>
+      <li>이전 실행과 달라진 판정을 모니터링 피드에 올린다.</li></ol></div>
+    <div class="card stack"><h3>요청: 사용자가 화면을 열 때</h3><ol class="small">
+      <li>티커나 기업명으로 미국 상장 종목을 검색한다. SEC에 데이터가 없는 종목은 "서비스 외 기업"으로 표시된다.</li>
+      <li>포트폴리오를 저장하면 서비스 대상 종목이 다음 정기 갱신에 포함된다.</li>
+      <li>이미 분석된 종목은 저장된 결과를 바로 보여준다.</li>
+      <li>처음 보는 종목은 분석을 실행하고 진행 단계를 실시간으로 보여준다.</li>
+      <li>가이던스를 선택하면 원문 문장, 실적 값, 근거 문단을 연다.</li>
+      <li>질문하면 해당 종목의 문단을 검색해 출처와 함께 답한다.</li></ol></div>
+  </div>
+
+  <h3 id="arch-abs">추상화 구조</h3>
+  <p>외부 서비스와 모델을 인터페이스 뒤에 두어, 데이터 소스나 모델을 바꿔도 위 계층이 영향받지 않게 한다. 현재 코드의 모듈 구분을 그대로 계층으로 삼는다.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>계층</th><th>인터페이스(역할)</th><th>현재 모듈</th><th>교체 가능한 구현</th></tr></thead>
+    <tbody>
+      <tr><td>소스 어댑터</td><td>상장 종목 목록·공시 목록·원문·실적 수치·주가 가져오기</td><td class="mono">edgar, prices, toss</td><td>SEC API ↔ bulk 파일, 종목 목록 제공처</td></tr>
+      <tr><td>모델 어댑터</td><td>텍스트 완성, JSON 완성, 임베딩</td><td class="mono">llm</td><td>Gemini ↔ 로컬 경량 모델(OpenAI 호환 주소), 임베딩 모델</td></tr>
+      <tr><td>검색</td><td>질의에 가까운 문단 k개 반환</td><td class="mono">rag</td><td>TF-IDF ↔ pgvector ↔ 둘의 결합</td></tr>
+      <tr><td>도메인 서비스</td><td>추출, 기간 정렬, 판정, 점수</td><td class="mono">guidance, align, metrics, scoring</td><td>판정 규칙과 점수식은 설정으로 분리</td></tr>
+      <tr><td>오케스트레이션</td><td>종목 단위 분석 실행과 진행 보고</td><td class="mono">pipeline</td><td>요청 시 실행 ↔ 주 1~2회 스케줄 실행</td></tr>
+      <tr><td>저장</td><td>도메인 객체의 저장·조회</td><td class="mono">db</td><td>SQLite ↔ PostgreSQL</td></tr>
+      <tr><td>API · 화면</td><td>REST, SSE, 페이지</td><td class="mono">main, web/</td><td>화면은 API 스키마에만 의존</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="stack">
+  <span class="sec-no">06</span>
+  <h2>적용 스택</h2>
+  <p>아래가 이 프로젝트에서 채택하는 스택이다. 이미 구현된 구성은 그대로 쓰고, 벡터 검색과 임베딩, 정기 실행을 더했다.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>영역</th><th>채택 스택</th><th>선택 이유</th></tr></thead>
+    <tbody>
+      <tr><td>백엔드 언어</td><td><strong>Python</strong></td><td>구현된 수집·추출·판정 코드를 그대로 활용</td></tr>
+      <tr><td>프론트엔드 언어</td><td><strong>TypeScript</strong></td><td>구현된 화면 코드를 그대로 활용</td></tr>
+      <tr><td>프론트엔드</td><td><strong>React 18 + Vite</strong>, TanStack Query, Recharts</td><td>화면 추가만 필요</td></tr>
+      <tr><td>백엔드 API</td><td><strong>FastAPI</strong> (REST + SSE), Swagger 문서</td><td>배치와 사용자 요청이 같은 분석 파이프라인을 호출</td></tr>
+      <tr><td>데이터베이스</td><td><strong>PostgreSQL</strong> (Supabase)</td><td>관계형 데이터와 벡터를 한 DB에서 관리. 로컬 개발도 같은 DB로 통일</td></tr>
+      <tr><td>벡터DB</td><td><strong>pgvector</strong> 확장, HNSW 인덱스, 코사인 유사도</td><td>별도 벡터DB 없이 PostgreSQL 안에서 검색</td></tr>
+      <tr><td>검색</td><td><strong>벡터 검색 + 키워드 검색(TF-IDF) 결합</strong></td><td>의미 검색은 벡터로, 티커·숫자 같은 정확 일치는 키워드로</td></tr>
+      <tr><td>임베딩 모델</td><td><strong>bge-m3</strong> (1,024차원)</td><td>원문은 영어, 질문은 한국어라 다국어 모델이 필요. 저장공간이 부족해지면 384차원 소형 모델로 교체</td></tr>
+      <tr><td>LLM (서비스)</td><td><strong>Gemini API</strong> (Flash 계열)</td><td>가이던스 추출, 서술 요약, 질의응답에 사용. GPU가 필요 없다</td></tr>
+      <tr><td>LLM (비교 평가)</td><td><strong>경량 로컬 모델 4~8B급</strong> (Ollama)</td><td>OpenAI 호환 주소로 연결해 같은 평가 세트로 비교. 과제의 모델 선정 근거</td></tr>
+      <tr><td>임베딩 실행</td><td><strong>GPU 배치</strong> (무료 Colab), 질의 임베딩은 외부 추론 API</td><td>상시 GPU가 필요 없다. 무료 API 서버에는 모델을 올릴 수 없다</td></tr>
+      <tr><td>정기 실행</td><td><strong>외부 스케줄러</strong> (GitHub Actions), 주 1~2회</td><td>무료 서버가 절전 상태여도 갱신된다</td></tr>
+      <tr><td>데이터 수집</td><td><strong>SEC EDGAR API</strong>, HTTP 클라이언트(httpx), HTML 파서(BeautifulSoup)</td><td>키 없이 무료. 공시 목록, 원문, XBRL 실적을 모두 제공</td></tr>
+      <tr><td>주가</td><td><strong>yfinance</strong>, 실패 시 Stooq</td><td>초과수익률과 비중 계산용</td></tr>
+      <tr><td>인증</td><td><strong>가입 없이 브라우저 id</strong>, 선택 시 Supabase Auth</td><td>시연에서 가입 절차를 없앤다</td></tr>
+      <tr><td>배포</td><td><strong>Vercel</strong>(프론트), <strong>Render</strong>(API), <strong>Supabase</strong>(DB)</td><td>무료 등급으로 데모 가능. 저장공간은 09장 참고</td></tr>
+    </tbody></table></div>
+
+  <h3 id="stack-db">DB 모델</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>테이블</th><th>주요 컬럼</th><th>설명</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">company</td><td>ticker, name, exchange, cik, service_status, filer_type, fiscal_year_end</td><td>미국 상장 종목 전체. service_status로 서비스 대상과 서비스 외 기업을 구분</td></tr>
+      <tr><td class="mono">filing</td><td>accession, cik, form, items, filed_at, period_end, url</td><td>공시 1건. 접수번호가 키</td></tr>
+      <tr><td class="mono">document_chunk</td><td>id, accession, section, text, embedding</td><td>문단과 벡터(pgvector)</td></tr>
+      <tr><td class="mono">narrative</td><td>id, cik, accession, topic, summary, quote_chunk_ids</td><td>전략·성장 방향에 관한 경영진 서술의 요약과 원문 위치</td></tr>
+      <tr><td class="mono">guidance</td><td>id, cik, metric, period, low, high, basis, segment, quote, source_accession, announced_at</td><td>KPI로 구조화한 가이던스</td></tr>
+      <tr><td class="mono">guidance_revision</td><td>guidance_id, prev_low, prev_high, direction, revised_at</td><td>상향·하향·유지 이력</td></tr>
+      <tr><td class="mono">actual</td><td>cik, metric, period, value, unit, accession, is_first_reported</td><td>XBRL 실적 값</td></tr>
+      <tr><td class="mono">verdict</td><td>guidance_id, status, actual_value, surprise, progress_pct, evidence_chunk_ids, judged_at</td><td>판정과 근거. 이력 보존</td></tr>
+      <tr><td class="mono">score</td><td>cik, credibility, hit_rate, style, risk_likelihood, updated_at</td><td>종목별 신뢰도와 발생가능성</td></tr>
+      <tr><td class="mono">portfolio · holding</td><td>owner, ticker, shares, weight</td><td>사용자별 보유 종목</td></tr>
+      <tr><td class="mono">price</td><td>ticker, date, close</td><td>초과수익률 계산용</td></tr>
+      <tr><td class="mono">job_run</td><td>id, kind, target, status, started_at, finished_at</td><td>수집·분석 실행 기록</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="source">
+  <span class="sec-no">07</span>
+  <h2>데이터 소스</h2>
+  <p>가이던스와 경영진 발언은 모두 SEC에 제출된 문서에서 파싱한다. 어닝콜 원문은 소스로 쓰지 않는다.</p>
+  <div class="tablebox"><table class="data">
+    <colgroup><col style="width:150px"><col style="width:22%"><col style="width:30%"><col style="width:90px"><col></colgroup>
+    <thead><tr><th>역할</th><th>소스</th><th>파싱 대상</th><th>상태</th><th>비고</th></tr></thead>
+    <tbody>
+      <tr><td class="role" rowspan="4">가이던스와<br>경영진 서술</td><td>8-K 실적 발표<br><span class="muted small">Item 2.02, 첨부 Ex-99.1·99.2</span></td><td>Outlook 절의 수치 전망, CEO·CFO 인용 발언, CFO 코멘터리나 주주서한 첨부</td><td><span class="pill ok">구현</span></td><td>수치 가이던스의 주 원천. 인용 발언과 추가 첨부의 파싱은 추가 작업</td></tr>
+      <tr><td>10-K<br><span class="muted small">연차보고서</span></td><td>사업 개요(Item 1)의 전략, MD&amp;A(Item 7)의 전망과 성장 방향</td><td><span class="pill warn">일부</span></td><td>MD&amp;A는 근거용으로 이미 분리. 전략 서술 요약은 추가 작업</td></tr>
+      <tr><td>6-K<br><span class="muted small">외국 기업의 수시 보고</span></td><td>첨부된 실적 보도자료와 경영진 발언</td><td><span class="pill bad">미구현</span></td><td>형식이 자유로워 회사마다 다르다. 데모 이후</td></tr>
+      <tr><td>8-K 기타 항목<br><span class="muted small">Item 7.01, 8.01 등</span></td><td>가이던스 수정, 투자자 설명 자료</td><td><span class="pill bad">미구현</span></td><td>상향·하향 이력의 원천</td></tr>
+      <tr><td class="role" rowspan="2">이행 확인</td><td>XBRL 실적 수치</td><td>SEC companyfacts API의 기간별 값</td><td><span class="pill ok">구현</span></td><td>전사 GAAP 수치. LLM 없이 계산</td></tr>
+      <tr><td>10-Q·10-K 본문</td><td>MD&amp;A 절의 서술</td><td><span class="pill ok">구현</span></td><td>판정의 서술 근거. 임베딩 대상</td></tr>
+      <tr><td class="role" rowspan="2">종목 범위</td><td>상장 종목 목록</td><td>미국 거래소 상장 종목의 티커, 기업명, 거래소</td><td><span class="pill bad">미구현</span></td><td>전 종목 검색용. 거래소가 공개하는 심볼 목록을 후보로 검토</td></tr>
+      <tr><td>SEC 티커 목록</td><td>티커와 CIK 대응, 제출 양식과 XBRL 보유 여부</td><td><span class="pill warn">일부</span></td><td>현재 검색은 이 목록만 사용. 서비스 대상 판정에 쓴다</td></tr>
+      <tr><td class="role">참고</td><td>주가</td><td>일별 종가</td><td><span class="pill ok">구현</span></td><td>발표일·결과일 초과수익률, 비중 계산</td></tr>
+      <tr><td class="role">포트폴리오</td><td>사용자 입력</td><td>검색, 붙여넣기, CSV</td><td><span class="pill ok">구현</span></td><td>운영자는 토스증권 조회 API도 사용</td></tr>
+    </tbody></table></div>
+  <h3>서비스 대상 판정</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>구분</th><th>조건</th><th>제공 범위</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pill ok">서비스 대상</span></td><td>SEC에 CIK가 있고 10-K·10-Q를 제출하며 XBRL 실적 값이 있음</td><td>가이던스, 분기별 이행 판정, 신뢰도, 리스크 등급</td></tr>
+      <tr><td><span class="pill warn">제한 서비스</span></td><td>외국 기업(20-F·6-K 제출), 또는 수치 가이던스를 내지 않는 기업</td><td>경영진 서술 요약과 연 단위 실적. 분기 판정과 점수는 제공하지 않을 수 있음</td></tr>
+      <tr><td><span class="pill hold">서비스 외 기업</span></td><td>SEC에 실적 데이터가 없음(ETF·펀드, CIK가 없는 종목 등)</td><td>검색과 포트폴리오 비중에만 표시하고 사유를 안내</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="edgar">
+  <span class="sec-no">08</span>
+  <h2>SEC EDGAR 기술 검토</h2>
+  <p>결론: EDGAR API는 가이던스 원문 확보, 실적 대조, 정기 갱신이라는 핵심에 적합하다. 비교 기준 세 가지(비GAAP, 사업부문, 외국 기업의 분기 실적)는 API만으로 부족하지만 원문 파싱과 범위 조정으로 보완할 수 있다.</p>
+
+  <h3 id="edgar-shape">데이터 형태</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>엔드포인트</th><th>형식</th><th>담긴 내용</th><th>서비스에서의 용도</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">company_tickers.json</td><td>JSON</td><td>티커, 기업명, CIK 목록</td><td>티커를 10자리 CIK로 변환</td></tr>
+      <tr><td class="mono">submissions/CIK…json</td><td>JSON</td><td>기업 정보와 공시 이력. 접수번호, 제출일, 보고 기간, 양식, 8-K 항목 코드, 주 문서명. 최근 1년 또는 1,000건 중 많은 쪽, 그 이전은 추가 파일</td><td>실적 발표 8-K·6-K와 10-Q·10-K 찾기. 정기 갱신 때 새 문서만 골라내기</td></tr>
+      <tr><td class="mono">Archives/edgar/data/…</td><td>HTML, 텍스트</td><td>공시 본문과 첨부 문서. 디렉터리마다 index.json</td><td>보도자료의 가이던스와 경영진 발언, 10-K의 전략·MD&amp;A 서술. 비정형이라 파싱과 LLM이 필요</td></tr>
+      <tr><td class="mono">xbrl/companyfacts</td><td>JSON</td><td>한 기업의 모든 XBRL 개념. 태그별, 단위별 값 배열(기간 시작·종료, 값, 접수번호, 회계연도, 양식, 제출일)</td><td>매출, 이익, EPS, 설비투자 등 실적 값</td></tr>
+      <tr><td class="mono">xbrl/companyconcept</td><td>JSON</td><td>한 기업의 태그 1개</td><td>지표 하나만 갱신할 때</td></tr>
+      <tr><td class="mono">xbrl/frames</td><td>JSON</td><td>한 기간에 대해 기업마다 값 1개</td><td>업종 내 비교, 대상 종목 선정</td></tr>
+      <tr><td class="mono">bulk ZIP</td><td>ZIP</td><td>companyfacts 전체와 submissions 전체. 매일 새벽 재생성</td><td>대량 초기 적재</td></tr>
+    </tbody></table></div>
+  <p class="small"><strong>이용 조건.</strong> API 키와 인증이 필요 없다. 요청 헤더에 연락처가 담긴 User-Agent를 넣어야 하고, 요청 속도는 초당 10회가 상한이다. 공시가 배포되면 공시 목록은 보통 1초 안에, XBRL 값은 1분 안에 갱신된다. 브라우저에서 직접 호출할 수 없어(CORS 미지원) 서버를 거쳐야 한다.</p>
+
+  <h3 id="edgar-fit">적합성 판정</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>필요한 데이터</th><th>판정</th><th>근거</th></tr></thead>
+    <tbody>
+      <tr><td>전사 GAAP 실적 수치</td><td><span class="pill ok">적합</span></td><td>XBRL API가 기간별 값을 구조화해 제공. 다만 회사마다 쓰는 태그가 달라 지표별 태그 목록이 필요하고, 값이 누적으로 보고되어 4분기와 현금흐름은 차감 계산이 필요하다. 현재 코드가 이를 처리한다</td></tr>
+      <tr><td>정기 갱신 (주 1~2회)</td><td><span class="pill ok">적합</span></td><td>공시 목록에서 접수번호를 비교해 새 문서만 받으면 된다. 요청 수가 적어 속도 상한에 걸리지 않는다</td></tr>
+      <tr><td>보도자료의 수치 가이던스</td><td><span class="pill warn">부분 적합</span></td><td>원문은 받을 수 있으나 구조화되어 있지 않다. 수치 전망을 보도자료에 싣지 않는 회사는 추출할 것이 없다</td></tr>
+      <tr><td>경영진 발언과 전략 서술</td><td><span class="pill warn">부분 적합</span></td><td>8-K 보도자료의 인용 발언과 10-K의 사업·MD&amp;A 절에 있다. 절 제목과 구성이 회사마다 달라 절 분리 규칙과 LLM 요약이 필요하다</td></tr>
+      <tr><td>외국 기업 (6-K, 20-F)</td><td><span class="pill warn">부분 적합</span></td><td>6-K는 형식이 자유롭고 XBRL 실적이 붙지 않는 경우가 많다. 실적 수치는 연 1회 20-F에서 받고 회계 기준이 IFRS일 수 있다</td></tr>
+      <tr><td>비GAAP 실적</td><td><span class="pill bad">부적합</span></td><td>가이던스는 비GAAP 기준이 많은데 XBRL API는 표준 택소노미 값만 준다. 조정 실적은 보도자료의 조정표에만 있다</td></tr>
+      <tr><td>사업부문 실적</td><td><span class="pill bad">부적합</span></td><td>XBRL API는 기업 전체에 적용되는 값만 집계한다. 부문별 값은 포함되지 않는다</td></tr>
+      <tr><td>비재무 KPI (인도량, 가입자 등)</td><td><span class="pill bad">부적합</span></td><td>표준 태그가 없다. 보도자료나 8-K 본문에 문장으로 있다</td></tr>
+    </tbody></table></div>
+
+  <h3 id="edgar-alt">대안</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>부족한 부분</th><th>대안</th><th>비용·주의</th><th>권고</th></tr></thead>
+    <tbody>
+      <tr><td>외국 기업의 분기 실적</td><td>6-K 첨부 보도자료의 표에서 실적을 추출. 또는 연 단위 판정만 제공</td><td>회사마다 표 형식이 달라 종목별 대응이 필요</td><td>데모는 10-K 제출 기업 중심. 외국 기업은 제한 서비스로 표시</td></tr>
+      <tr><td>비GAAP 실적</td><td>이미 수집하는 8-K 보도자료의 조정표에서 조정 실적을 추출</td><td>추가 소스 불필요. 표 파싱과 검증 로직이 필요</td><td>데모 이후 과제. 그 전까지는 지금처럼 참고로 표시</td></tr>
+      <tr><td>사업부문 실적</td><td>공시별 XBRL 원본 파일 또는 SEC의 재무제표·주석 데이터셋에서 부문 값을 읽기. 10-Q 본문 표 파싱</td><td>회사마다 부문 정의가 달라 종목별 매핑이 필요</td><td>범위에서 제외하고 참고 표시 유지</td></tr>
+      <tr><td>비재무 KPI와 일정</td><td>임베딩 검색으로 이후 공시에서 근거 문단을 찾고 LLM이 판독</td><td>오판 위험이 있어 근거 문장을 함께 보여줘야 한다</td><td>임베딩 도입의 주 용도로 삼는다</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="size">
+  <span class="sec-no">09</span>
+  <h2>리소스 추정</h2>
+  <p>저장공간은 대상 종목 수와 보관 기간에 비례한다. 아래 수치는 문서 크기에 대한 가정에서 계산한 추정이며, 현재 캐시에 쌓인 8종목의 실제 크기를 재서 보정해야 한다.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>가정</th><th>값</th></tr></thead>
+    <tbody>
+      <tr><td>종목당 연간 문서</td><td>8-K 실적 발표 4건(보도자료와 추가 첨부), 10-Q 3건, 10-K 1건</td></tr>
+      <tr><td>임베딩 대상</td><td>보도자료와 추가 첨부, 10-Q·10-K의 MD&amp;A 절, 10-K의 사업 개요 절. 공시 전체는 넣지 않는다</td></tr>
+      <tr><td>임베딩 대상 분량</td><td>종목당 연간 약 64만 자 (보도자료 16만, 추가 첨부 8만, MD&amp;A 30만, 사업 개요 10만)</td></tr>
+      <tr><td>문단 크기</td><td>900자, 150자 겹침 (현재 코드와 동일). 종목당 연간 약 850개</td></tr>
+      <tr><td>문단 1개의 저장 크기</td><td>약 10KB: 1,024차원 벡터 4KB, 검색 인덱스 약 5KB, 본문과 메타데이터 약 1KB. 반정밀도 벡터를 쓰면 약 6KB</td></tr>
+      <tr><td>원문 텍스트</td><td>종목당 연간 약 1.6MB (공시 본문 전체의 텍스트 기준)</td></tr>
+      <tr><td>XBRL 수치 원본</td><td>종목당 약 3MB (기간과 무관하게 1개 파일)</td></tr>
+    </tbody></table></div>
+
+  <h3 id="size-db">저장공간</h3>
+  <p>종목 1개를 2년치로 분석하면 벡터 약 17MB, 원문과 수치 약 6MB로 합쳐 약 25MB가 든다. 사용자가 전 종목을 검색해 추가할 수 있으므로, 저장공간은 분석된 종목 수에 비례해 늘어난다.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>범위</th><th class="num">문단 수</th><th class="num">벡터DB</th><th class="num">원문·수치 DB</th><th class="num">합계</th><th class="num">반정밀도 적용 시</th></tr></thead>
+    <tbody>
+      <tr><td>주요 8종목 · 2년</td><td class="num">13,600</td><td class="num">0.14 GB</td><td class="num">0.05 GB</td><td class="num">약 0.2 GB</td><td class="num">약 0.15 GB</td></tr>
+      <tr><td>50종목 · 2년</td><td class="num">85,000</td><td class="num">0.85 GB</td><td class="num">0.31 GB</td><td class="num">약 1.2 GB</td><td class="num">약 0.85 GB</td></tr>
+      <tr><td>S&amp;P 500 · 2년</td><td class="num">850,000</td><td class="num">8.5 GB</td><td class="num">3.1 GB</td><td class="num">약 12 GB</td><td class="num">약 8.3 GB</td></tr>
+      <tr><td>S&amp;P 500 · 5년</td><td class="num">2,125,000</td><td class="num">21 GB</td><td class="num">5.5 GB</td><td class="num">약 27 GB</td><td class="num">약 18 GB</td></tr>
+    </tbody></table></div>
+  <ul class="small">
+    <li>합계에는 가이던스·판정·주가 같은 구조화 테이블(전 범위에서 0.1GB 미만)을 포함했다. 상장 종목 목록은 수 MB 수준이다.</li>
+    <li>공시 원본 HTML은 포함하지 않았다. 종목당 연간 약 19MB라 S&amp;P 500 · 2년이면 약 19GB다. SEC에서 다시 받을 수 있으므로 DB에는 주소와 추출 텍스트만 두고, 원본이 필요하면 파일 저장소에 둔다.</li>
+    <li>384차원 소형 임베딩 모델을 쓰면 벡터DB가 절반 이하로 줄어 S&amp;P 500 · 2년이 약 3.8GB가 된다.</li>
+    <li>공시 전체를 임베딩하면 문단 수가 약 2.7배로 늘어난다.</li>
+    <li>무료 등급 500MB에는 약 20종목이 들어간다. 그 이상은 오래 조회되지 않은 종목의 벡터를 지우는 정책이나 유료 등급이 필요하다.</li>
+  </ul>
+
+  <h3 id="size-gpu">임베딩 GPU</h3>
+  <p>상시 GPU는 필요 없다. 초기 적재만 GPU 배치로 돌리고, 주 1~2회 정기 갱신에서 늘어나는 분량은 적어서 CPU로도 처리된다.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>범위</th><th class="num">문단 수</th><th class="num">GPU 1대 (T4급)</th><th class="num">CPU만</th></tr></thead>
+    <tbody>
+      <tr><td>주요 8종목 · 2년</td><td class="num">13,600</td><td class="num">약 2분</td><td class="num">약 1.3시간</td></tr>
+      <tr><td>50종목 · 2년</td><td class="num">85,000</td><td class="num">약 14분</td><td class="num">약 8시간</td></tr>
+      <tr><td>S&amp;P 500 · 2년</td><td class="num">850,000</td><td class="num">약 2.4시간</td><td class="num">약 3.3일</td></tr>
+      <tr><td>S&amp;P 500 · 5년</td><td class="num">2,125,000</td><td class="num">약 6시간</td><td class="num">약 8일</td></tr>
+      <tr><td>분기 증가분 (S&amp;P 500)</td><td class="num">106,000</td><td class="num">약 18분</td><td class="num">약 10시간</td></tr>
+    </tbody></table></div>
+  <ul class="small">
+    <li>처리 속도는 bge-m3 기준 GPU 초당 약 100문단, CPU 초당 약 3문단으로 가정했다. 실측 전의 어림값이라 2배 안팎으로 달라질 수 있다.</li>
+    <li>GPU 메모리는 8GB면 충분하다(모델 약 2.3GB와 배치 여유). 무료 Colab의 T4(16GB)로 50종목까지는 한 세션에 끝난다.</li>
+    <li>질문 1건의 임베딩은 CPU로도 1초 안에 되지만 모델을 올리는 데 메모리 2~3GB가 필요하다. 무료 API 서버(512MB)에서는 불가능하므로 질의 임베딩은 외부 추론 API를 쓰거나 서버 등급을 올려야 한다.</li>
+    <li>경량 LLM을 로컬로 돌릴 경우 가이던스 추출은 종목당 연간 약 10회 호출이다. 50종목 · 2년이면 약 1,000회로, T4 1대에서 5~7시간 정도다. Gemini API를 쓰면 GPU가 필요 없다.</li>
+  </ul>
+
+  <h3 id="size-plat">플랫폼 검토</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>범위</th><th>DB</th><th>임베딩</th><th>판단</th></tr></thead>
+    <tbody>
+      <tr><td>데모 (주요 8종목 + 사용자 추가 약 10종목)</td><td>Supabase 무료 등급(500MB)에 수용</td><td>무료 Colab GPU 또는 팀원 PC</td><td>추가 비용 없이 가능</td></tr>
+      <tr><td>파일럿 (50종목)</td><td>약 1.2GB로 무료 한도 초과. 유료 등급 또는 반정밀도·소형 모델로 축소</td><td>무료 Colab GPU 1회</td><td>DB 유료 전환 또는 범위 조정 결정 필요</td></tr>
+      <tr><td>S&amp;P 500 전체</td><td>8~27GB. 유료 DB와 디스크 증설, 원본은 파일 저장소</td><td>GPU 배치 수 시간, 분기마다 약 18분</td><td>학기 범위를 넘는다. 2단계 과제</td></tr>
+    </tbody></table></div>
+  <p class="small muted">플랫폼별 요금과 무료 한도는 자주 바뀐다. 결정 시점에 각 서비스의 요금 페이지에서 다시 확인한다.</p>
+</section>
+
+<section id="parts">
+  <span class="sec-no">10</span>
+  <h2>개발 영역 (4개 파트)</h2>
+  <p>파트는 05장의 계층을 따라 나눴다. 파트 사이의 약속은 DB 테이블과 API 스키마 두 가지다.</p>
+  <div class="grid2">
+    <div class="card stack part"><h3>A. 데이터 수집·저장</h3>
+      <p class="small"><strong>범위.</strong> EDGAR 커넥터, 문서 파서, 상장 종목 목록, 스케줄러, DB 스키마와 마이그레이션.</p>
+      <p class="small"><strong>남은 작업.</strong> 정규화 스키마 전환, pgvector 설정, 주 1~2회 정기 수집, 상장 종목 목록 적재와 서비스 대상 판정, 경영진 발언·전략 절 파서, 6-K·20-F 대응.</p>
+      <p class="small"><strong>산출물.</strong> 테이블 정의서, 수집 작업, 적재된 데이터.</p>
+      <p class="small"><strong>넘겨주는 것.</strong> B에 문단과 원문, C에 실적 값과 공시 목록.</p></div>
+    <div class="card stack part"><h3>B. AI 추출·검색</h3>
+      <p class="small"><strong>범위.</strong> 가이던스 추출(규칙 + LLM), 임베딩, 벡터 검색, RAG 질의응답, 모델 비교.</p>
+      <p class="small"><strong>남은 작업.</strong> 임베딩 배치 파이프라인, TF-IDF를 벡터 검색으로 교체, 경영진 발언과 전략 서술의 요약 추출, 가이던스와 근거 문단 매칭, 경량 LLM 비교 평가.</p>
+      <p class="small"><strong>산출물.</strong> 임베딩 작업, 검색 모듈, 평가 세트와 모델 비교표.</p>
+      <p class="small"><strong>넘겨주는 것.</strong> C에 구조화된 가이던스와 근거 후보, D에 질의응답 API.</p></div>
+    <div class="card stack part"><h3>C. 판정·리스크 엔진</h3>
+      <p class="small"><strong>범위.</strong> 회계 달력 정렬, 이행 판정, 진행률 신호, 가이던스 수정 이력, 신뢰도, 리스크 등급, 주가 반응.</p>
+      <p class="small"><strong>남은 작업.</strong> 연중 진행률 신호, 상향·하향 이력, 발생가능성 × 영향도 등급, 비GAAP 조정표 대조, 정성·일정 가이던스 판정.</p>
+      <p class="small"><strong>산출물.</strong> 판정 규칙서, 점수 산식, 회귀 테스트.</p>
+      <p class="small"><strong>넘겨주는 것.</strong> D에 판정·점수·등급.</p></div>
+    <div class="card stack part"><h3>D. 서비스·UI</h3>
+      <p class="small"><strong>범위.</strong> API, 화면, 포트폴리오, 모니터링 피드, 발표 모드, 배포와 운영.</p>
+      <p class="small"><strong>남은 작업.</strong> 전 종목 검색과 서비스 외 기업 표시, 리스크 화면, 모니터링 피드, 진행률 표시, API 확장, 시연 준비.</p>
+      <p class="small"><strong>산출물.</strong> 배포된 서비스, API 문서, 발표 자료.</p>
+      <p class="small"><strong>받는 것.</strong> A·B·C의 결과를 API 스키마로 받는다.</p></div>
+  </div>
+  <div class="tablebox"><table>
+    <thead><tr><th>파트</th><th>담당</th><th>책임(R)</th><th>협의(C)</th></tr></thead>
+    <tbody>
+      <tr><td>A. 데이터 수집·저장</td><td>[담당자]</td><td>스키마, 수집 품질, 저장공간</td><td>B(문단 형식), C(실적 값 형식)</td></tr>
+      <tr><td>B. AI 추출·검색</td><td>[담당자]</td><td>추출 정확도, 검색 품질, 모델 선정</td><td>A(문단), C(가이던스 형식)</td></tr>
+      <tr><td>C. 판정·리스크 엔진</td><td>[담당자]</td><td>판정 규칙, 점수 산식, 테스트</td><td>B(근거 후보), D(표시 방식)</td></tr>
+      <tr><td>D. 서비스·UI</td><td>[담당자]</td><td>화면, API, 배포, 시연</td><td>전 파트</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="lead">
+  <span class="sec-no">11</span>
+  <h2>개발 리드타임</h2>
+  <p>리드타임은 한 사람이 전담할 때의 근무일 기준 추정이다. 데모데이를 12월 9일로 보고, 그 전에 끝낼 작업과 이후로 넘길 작업을 나눴다.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>파트</th><th>작업</th><th class="num">소요(근무일)</th><th>선행 작업</th><th>시점</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="6">A</td><td>정규화 스키마 설계와 마이그레이션</td><td class="num">2.0</td><td>없음</td><td>데모 전</td></tr>
+      <tr><td>pgvector 설정과 벡터 테이블</td><td class="num">0.5</td><td>스키마</td><td>데모 전</td></tr>
+      <tr><td>경영진 발언·전략 절 파서 (8-K 첨부, 10-K)</td><td class="num">1.5</td><td>스키마</td><td>데모 전</td></tr>
+      <tr><td>주 1~2회 정기 수집 스케줄</td><td class="num">1.0</td><td>스키마</td><td>데모 전</td></tr>
+      <tr><td>상장 종목 목록 적재와 서비스 대상 판정</td><td class="num">1.0</td><td>스키마</td><td>데모 전</td></tr>
+      <tr><td>6-K·20-F(외국 기업) 대응</td><td class="num">2.0</td><td>파서</td><td>데모 후</td></tr>
+      <tr><td rowspan="5">B</td><td>평가 세트 작성과 경량 LLM 비교</td><td class="num">2.0</td><td>없음</td><td>데모 전</td></tr>
+      <tr><td>임베딩 배치 파이프라인</td><td class="num">1.5</td><td>벡터 테이블</td><td>데모 전</td></tr>
+      <tr><td>벡터 검색으로 RAG 교체</td><td class="num">1.0</td><td>임베딩</td><td>데모 전</td></tr>
+      <tr><td>경영진 발언·전략 서술 요약 추출</td><td class="num">1.5</td><td>A의 파서</td><td>데모 전</td></tr>
+      <tr><td>가이던스와 근거 문단 매칭</td><td class="num">1.5</td><td>임베딩</td><td>데모 후</td></tr>
+      <tr><td rowspan="5">C</td><td>연중 진행률 신호</td><td class="num">1.0</td><td>없음</td><td>데모 전</td></tr>
+      <tr><td>가이던스 상향·하향 이력</td><td class="num">1.5</td><td>스키마</td><td>데모 전</td></tr>
+      <tr><td>리스크 등급 산정</td><td class="num">1.0</td><td>진행률, 이력</td><td>데모 전</td></tr>
+      <tr><td>비GAAP 조정표 대조</td><td class="num">3.0</td><td>없음</td><td>데모 후</td></tr>
+      <tr><td>정성·일정 가이던스 판정</td><td class="num">2.0</td><td>근거 매칭</td><td>데모 후</td></tr>
+      <tr><td rowspan="5">D</td><td>API 확장 (종목 검색, 리스크, 피드)</td><td class="num">1.0</td><td>C의 스키마 합의</td><td>데모 전</td></tr>
+      <tr><td>전 종목 검색과 서비스 외 기업 표시</td><td class="num">1.0</td><td>API</td><td>데모 전</td></tr>
+      <tr><td>리스크 화면</td><td class="num">1.5</td><td>API</td><td>데모 전</td></tr>
+      <tr><td>모니터링 피드와 진행률 표시</td><td class="num">1.5</td><td>API</td><td>데모 전</td></tr>
+      <tr><td>배포, 시연 준비, 리허설</td><td class="num">1.0</td><td>전 파트</td><td>데모 전</td></tr>
+    </tbody></table></div>
+  <p class="small">데모 전 합계는 A 6.0일, B 6.0일, C 3.5일, D 6.0일이다. 11월 30일부터 12월 8일까지 근무일이 7일이라, 파트마다 한 사람이 전담하면 들어간다. A·B·D는 여유가 1일뿐이어서 C가 통합과 검증을 지원한다.</p>
+  <div class="ganttbox"><div class="gantt" role="img" aria-label="11월 30일부터 12월 9일까지의 파트별 일정">
+    <span></span><span class="hd">11/30</span><span class="hd">12/1</span><span class="hd">12/2</span><span class="hd">12/3</span><span class="hd">12/4</span><span class="hd we">12/5</span><span class="hd we">12/6</span><span class="hd">12/7</span><span class="hd">12/8</span><span class="hd">12/9</span>
+    <span class="nm">A 데이터</span><span class="bar" style="grid-column:2/4">스키마</span><span class="bar" style="grid-column:4/6">pgvector · 발언 파서</span><span class="bar" style="grid-column:6/7">정기 수집</span><span style="grid-column:7/9"></span><span class="bar" style="grid-column:9/10">종목 목록</span><span class="bar" style="grid-column:10/11">지원</span><span></span>
+    <span class="nm">B AI</span><span class="bar" style="grid-column:2/4">평가 세트 · 모델 비교</span><span class="bar" style="grid-column:4/6">임베딩</span><span class="bar" style="grid-column:6/7">RAG</span><span style="grid-column:7/9"></span><span class="bar" style="grid-column:9/11">발언·전략 요약</span><span></span>
+    <span class="nm">C 판정·리스크</span><span class="bar" style="grid-column:2/3">진행률</span><span class="bar" style="grid-column:3/5">수정 이력</span><span class="bar" style="grid-column:5/6">리스크</span><span class="bar" style="grid-column:6/7">테스트</span><span style="grid-column:7/9"></span><span class="bar" style="grid-column:9/11">검증 지원</span><span></span>
+    <span class="nm">D 서비스·UI</span><span class="bar" style="grid-column:2/3">API</span><span class="bar" style="grid-column:3/4">종목 검색</span><span class="bar" style="grid-column:4/5">피드</span><span class="bar" style="grid-column:5/7">리스크 화면</span><span style="grid-column:7/9"></span><span class="bar" style="grid-column:9/10">통합</span><span class="bar" style="grid-column:10/11">리허설</span><span class="bar demo">데모</span>
+  </div></div>
+  <p class="small muted">D의 리스크 화면은 C가 12월 2일까지 응답 형식을 확정해 주는 것이 전제다. 종목 검색 화면은 SEC 티커 목록으로 먼저 만들고, A의 상장 종목 목록이 적재되면 바꿔 끼운다.</p>
+</section>
+
+<section id="decide">
+  <span class="sec-no">12</span>
+  <h2>팀 결정 사항</h2>
+  <div class="tablebox"><table>
+    <thead><tr><th>#</th><th>결정 사항</th><th>권고</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>미리 분석해 두는 종목 수와 사용자 추가 종목의 상한</td><td>주요 8종목을 미리 분석하고, 사용자 추가분은 무료 한도 안(합계 약 20종목)에서 운영</td></tr>
+      <tr><td>2</td><td>임베딩 차원: 1,024차원(bge-m3)과 384차원 소형 모델</td><td>데모는 bge-m3. 50종목 이상으로 넓힐 때 반정밀도 또는 소형 모델 검토</td></tr>
+      <tr><td>3</td><td>LLM: Gemini 유지와 로컬 경량 모델 전환</td><td>서비스는 Gemini, 과제 요건은 경량 모델 비교표로 충족</td></tr>
+      <tr><td>4</td><td>리스크 등급 산식 확정</td><td>발생가능성 × 영향도 5×5로 시작하고, 신뢰도를 발생가능성의 입력으로 사용</td></tr>
+      <tr><td>5</td><td>정기 갱신 주기: 주 1회와 주 2회</td><td>주 2회. 공시 후 반영까지 최대 4일</td></tr>
+      <tr><td>6</td><td>외국 기업(6-K 제출)의 서비스 수준</td><td>데모는 제한 서비스로 표시하고 대응은 데모 이후</td></tr>
+      <tr><td>7</td><td>현재 구현된 어닝콜 원문 등록 기능의 처리</td><td>소스에서 제외했으므로 화면에서 숨길지, 보조 기능으로 남길지 결정</td></tr>
+      <tr><td>8</td><td>4개 파트의 담당자와 데모데이 날짜 확인</td><td>이 문서의 담당 칸과 일정을 팀이 확정</td></tr>
+    </tbody></table></div>
+  <h3>참고한 자료</h3>
+  <ul class="small">
+    <li><a href="https://github.com/haedallab/CallWatch">CallWatch 저장소</a> (2026-11-25 커밋) · <a href="https://callwatch.vercel.app/idea">아이디어 공유 페이지</a></li>
+    <li><a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces">SEC, EDGAR Application Programming Interfaces</a></li>
+    <li><a href="https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data">SEC, Accessing EDGAR Data</a></li>
+      </ul>
+</section>
+
+<footer>본 서비스는 공시 정보를 정리하고 대조하는 리서치 보조 도구이며 투자 권유가 아니다. 리소스 추정과 리드타임은 2026년 11월 28일 기준의 가정에 따른 값이다.</footer>
+</main>
+</div>
+<script>
+(function(){
+  /* 목차: 스크롤 위치에 따라 현재 항목 표시 */
+  var links=Array.prototype.slice.call(document.querySelectorAll("#toc a"));
+  var targets=links.map(function(a){return document.getElementById(a.getAttribute("href").slice(1));});
+  var current=-1, ticking=false;
+  function spy(){
+    ticking=false;
+    var line=window.innerHeight*0.25, idx=0;
+    for(var i=0;i<targets.length;i++){
+      if(targets[i] && targets[i].getBoundingClientRect().top<=line) idx=i;
+    }
+    if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-4) idx=targets.length-1;
+    if(idx===current) return;
+    current=idx;
+    links.forEach(function(a,i){
+      var on=(i===idx);
+      a.classList.toggle("on",on);
+      if(on) a.setAttribute("aria-current","true"); else a.removeAttribute("aria-current");
+    });
+    var sub=links[idx].closest(".sub");
+    if(sub){ var parent=sub.parentElement.querySelector("a"); if(parent) parent.classList.add("on"); }
+    if(window.matchMedia("(max-width:860px)").matches){
+      var a=links[idx], box=document.getElementById("toc");
+      box.scrollLeft=a.offsetLeft-box.offsetLeft-12;
+    }
+  }
+  function onScroll(){ if(!ticking){ ticking=true; requestAnimationFrame(spy); } }
+  window.addEventListener("scroll",onScroll,{passive:true});
+  window.addEventListener("resize",onScroll);
+  spy();
+})();
+</script>
+</body>
+</html>
