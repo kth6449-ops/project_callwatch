@@ -1,0 +1,31 @@
+# 비밀값: 절대 커밋하지 않는다
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Node (web/)
+node_modules/
+dist/
+.vite/
+
+# 데이터: 내려받은 공시 원문과 캐시는 커밋하지 않는다
+data/*
+!data/samples/
+data/samples/*
+!data/samples/.gitkeep
+
+# OS / 편집기
+.DS_Store
+.vscode/
+.idea/
