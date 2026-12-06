@@ -202,7 +202,7 @@ def test_pipeline_offline_end_to_end(tmp_path):
     _seed_cache(sec)
     with psycopg.connect(URL, autocommit=True, prepare_threshold=None) as conn:
         try:
-            job, res = pipeline.run(conn, sec, ["TSTX"], since="2026-01-01", log=lambda *_: None)
+            job, res = pipeline.run(conn, sec, ["TSTX"], since="2026-01-01", log=lambda *_: None, periodic=False, other_8k=False)
             r = res[0]
             assert not r.error, r.error
             assert (r.grade, r.earnings_filings, r.documents_new) == ("A", 1, 1)
@@ -228,21 +228,21 @@ def test_pipeline_offline_end_to_end(tmp_path):
                 assert cur.fetchone() == ("success", 1)
 
             # second run: nothing new, nothing duplicated
-            job2, res2 = pipeline.run(conn, sec, ["TSTX"], since="2026-01-01", log=lambda *_: None)
+            job2, res2 = pipeline.run(conn, sec, ["TSTX"], since="2026-01-01", log=lambda *_: None, periodic=False, other_8k=False)
             assert (res2[0].documents_new, res2[0].documents_unchanged, res2[0].actual_rows) == (0, 1, 0)
 
             # resume: a company loaded in the last hours is skipped
-            _, res3 = pipeline.run(conn, sec, ["TSTX"], since="2026-01-01", skip_done=True, log=lambda *_: None)
+            _, res3 = pipeline.run(conn, sec, ["TSTX"], since="2026-01-01", skip_done=True, log=lambda *_: None, periodic=False, other_8k=False)
             assert res3[0].skipped_done
 
             # light mode on a fresh load: the press release (grade A) is still stored
             with conn.cursor() as cur:
                 cur.execute("DELETE FROM company WHERE cik=%s", (CIK,))
-            _, res4 = pipeline.run(conn, sec, ["TSTX"], since="2026-01-01", light=True, log=lambda *_: None)
+            _, res4 = pipeline.run(conn, sec, ["TSTX"], since="2026-01-01", light=True, log=lambda *_: None, periodic=False, other_8k=False)
             assert res4[0].documents_new == 1 and res4[0].sections == r.sections
 
             # size guard stops before loading
-            _, res5 = pipeline.run(conn, sec, ["TSTX"], since="2026-01-01", max_db_mb=0.001, log=lambda *_: None)
+            _, res5 = pipeline.run(conn, sec, ["TSTX"], since="2026-01-01", max_db_mb=0.001, log=lambda *_: None, periodic=False, other_8k=False)
             assert res5 == []
         finally:
             with conn.cursor() as cur:
@@ -316,3 +316,131 @@ def test_universe_run_statuses_and_seed(tmp_path):
             with conn.cursor() as cur:
                 cur.execute("DELETE FROM company WHERE cik = ANY(%s)", (ciks,))
                 cur.execute("DELETE FROM job_run WHERE kind = 'universe' AND target = 'all' AND params->>'seed' = %s", (str(seed),))
+
+
+# ---------------------------------------------------------------- 기획서 07장 추가 원천
+TENQ_BODY = "Demand remained strong across segments. " * 80
+TENQ = ("<html><body><p>PART I. FINANCIAL INFORMATION</p><p>Item 1. Financial Statements</p>"
+        f"<p>{TENQ_BODY}</p>"
+        "<p>Item 2. Management's Discussion and Analysis of Financial Condition and Results of Operations</p>"
+        f"<p>{TENQ_BODY} We expect data center revenue to grow.</p>"
+        "<p>Item 3. Quantitative and Qualitative Disclosures About Market Risk</p><p>Short.</p>"
+        "<p>PART II. OTHER INFORMATION</p><p>Item 2. Unregistered Sales of Equity Securities</p><p>None.</p>"
+        "</body></html>")
+INVESTOR_DAY = ("<html><body><p>TESTCO INVESTOR DAY</p><p>Long-Term Targets</p>"
+                "<p>The company expects fiscal 2029 revenue of $60 billion to $65 billion.</p></body></html>")
+ACC_701 = "0009999997-26-000003"
+ACC_801 = "0009999997-26-000004"
+
+
+def test_periodic_sections_10k_picks_body_not_table_of_contents():
+    body = "Our strategy is accelerated computing. " * 80
+    text = ("Item 1. | Business | 4 |\nItem 7. | Management's Discussion and Analysis | 35 |\n"
+            f"ITEM 1. BUSINESS\n{body}\nITEM 1A. RISK FACTORS\n{body}\n"
+            f"ITEM 7.\nMANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION\n{body}\n"
+            f"ITEM 7A. MARKET RISK\n{body}")
+    spans = S.periodic_sections(text, "10-K")
+    assert spans[0][0] == 0 and spans[-1][1] == len(text)
+    assert all(a[1] == b[0] for a, b in zip(spans, spans[1:]))
+    got = {lab: text[a:b] for a, b, lab in spans if lab != "other"}
+    assert got["business"].startswith("ITEM 1. BUSINESS") and "RISK FACTORS" not in got["business"]
+    assert got["mdna"].startswith("ITEM 7.") and "MARKET RISK" not in got["mdna"]
+
+
+def test_periodic_sections_10q_uses_part_one_item_two():
+    text = html_to_text(TENQ)
+    spans = S.periodic_sections(text, "10-Q")
+    mdna = [text[a:b] for a, b, lab in spans if lab == "mdna"]
+    assert len(mdna) == 1 and "We expect data center revenue" in mdna[0] and "Unregistered" not in mdna[0]
+
+
+def test_other_8ks_only_701_801_without_earnings():
+    from app.collect.jobs import other_8ks
+
+    rows = [{"form": "8-K", "filingDate": "2026-09-01", "items": "7.01,9.01"},
+            {"form": "8-K", "filingDate": "2026-08-01", "items": "2.02,7.01"},
+            {"form": "8-K", "filingDate": "2026-07-01", "items": "5.07"},
+            {"form": "8-K", "filingDate": "2026-06-01", "items": "8.01"},
+            {"form": "8-K", "filingDate": "2024-01-01", "items": "8.01"}]
+    assert [r["filingDate"] for r in other_8ks(rows, "2025-01-01", 10)] == ["2026-09-01", "2026-06-01"]
+
+
+def test_price_parsers():
+    from app.collect.prices import parse_stooq, parse_yahoo
+
+    y = json.dumps({"chart": {"result": [{"timestamp": [1764547200, 1764633600],
+                    "indicators": {"quote": [{"close": [180.1, None]}], "adjclose": [{"adjclose": [179.9, 181.2]}]}}]}})
+    assert parse_yahoo(y.encode()) == [("2025-12-01", 179.9), ("2025-12-02", 181.2)]
+    st = b"Date,Open,High,Low,Close,Volume\n2025-12-01,1,2,0.5,179.5,100\n"
+    assert parse_stooq(st) == [("2025-12-01", 179.5)]
+    assert parse_stooq(b"No data") == []
+
+
+def _seed_more(sec):
+    def put(url, obj):
+        data = obj if isinstance(obj, bytes) else json.dumps(obj).encode()
+        with gzip.open(sec._path(url), "wb") as f:
+            f.write(data)
+
+    sub = json.loads(gzip.open(sec._path(f"https://data.sec.gov/submissions/CIK{CIK}.json")).read())
+    r = sub["filings"]["recent"]
+    for acc, items, doc in ((ACC_701, "7.01,9.01", "tstx-8k3.htm"), (ACC_801, "8.01", "tstx-8k4.htm")):
+        r["form"].append("8-K"); r["filingDate"].append("2026-09-10"); r["reportDate"].append("2026-09-10")
+        r["accessionNumber"].append(acc); r["primaryDocument"].append(doc); r["items"].append(items)
+        r["acceptanceDateTime"].append("")
+    put(f"https://data.sec.gov/submissions/CIK{CIK}.json", sub)
+    put(sec.archive_base(CIK, ACC_Q) + "/tstx-10q.htm", TENQ.encode())
+    put(sec.archive_base(CIK, ACC_701) + "/index.json", {"directory": {"item": [{"name": "ex991.htm", "size": "900"}]}})
+    put(sec.archive_base(CIK, ACC_701) + "/ex991.htm", INVESTOR_DAY.encode())
+    put(sec.archive_base(CIK, ACC_801) + "/index.json", {"directory": {"item": [{"name": "ex991.htm", "size": "900"}]}})
+    put(sec.archive_base(CIK, ACC_801) + "/ex991.htm", b"<p>TestCo announces a new board member.</p>")
+
+
+@pytest.mark.skipif(not URL.startswith("postgres"), reason="TEST_DATABASE_URL not set")
+def test_pipeline_periodic_other_8k_backfill_and_prices(tmp_path):
+    import psycopg
+
+    from app.collect import jobs as pipeline
+    from app.collect import prices
+
+    sec = SecClient(cache_dir=tmp_path, offline=True)
+    _seed_cache(sec)
+    _seed_more(sec)
+    with psycopg.connect(URL, autocommit=True, prepare_threshold=None) as conn:
+        try:
+            _, res = pipeline.run(conn, sec, ["TSTX"], since="2026-01-01", log=lambda *_: None)
+            r = res[0]
+            assert not r.error, r.error
+            assert (r.periodic_docs, r.other_8k_docs) == (1, 1)          # 10-Q 본문 1, 투자자의 날 1 (8.01 공지는 제외)
+            with conn.cursor() as cur:
+                cur.execute("""SELECT d.doc_role, s.section FROM raw_document d JOIN document_section s ON s.document_id = d.id
+                               WHERE d.accession = %s AND s.section = 'mdna'""", (ACC_Q,))
+                assert cur.fetchall() == [("primary", "mdna")]
+                cur.execute("SELECT accession, is_earnings FROM filing WHERE cik=%s ORDER BY 1", (CIK,))
+                assert [a for a, _ in cur.fetchall()] == [ACC_Q, ACC, ACC_701]
+
+                # 구간 채우기: 003 이전 적재분처럼 구간을 지운 뒤 다시 실행하면 원문은 그대로, 구간만 채운다
+                cur.execute("DELETE FROM document_section WHERE document_id IN (SELECT id FROM raw_document WHERE accession=%s)", (ACC,))
+            _, res2 = pipeline.run(conn, sec, ["TSTX"], since="2026-01-01", log=lambda *_: None)
+            assert res2[0].documents_new == 0 and res2[0].sections > 0
+            with conn.cursor() as cur:
+                cur.execute("""SELECT count(*) FROM document_section s JOIN raw_document d ON d.id = s.document_id
+                               WHERE d.accession = %s AND s.section = 'outlook'""", (ACC,))
+                assert cur.fetchone()[0] == 1
+
+            # 주가: Yahoo 실패 → Stooq
+            def fake(url):
+                if "yahoo" in url:
+                    return None
+                return b"Date,Open,High,Low,Close,Volume\n2026-11-30,1,1,1,101.5,10\n2026-12-01,1,1,1,102.0,10\n"
+
+            conn.execute("INSERT INTO ticker (ticker, cik, is_primary) VALUES ('TSTX', %s, TRUE) ON CONFLICT DO NOTHING", (CIK,))
+            pjob, st = prices.run(conn, "all-loaded", fetch=fake, log=lambda *_: None, pause=0)
+            with conn.cursor() as cur:
+                cur.execute("SELECT date::text, close::float, source FROM price WHERE ticker='TSTX' ORDER BY date")
+                assert cur.fetchall() == [("2026-11-30", 101.5, "stooq"), ("2026-12-01", 102.0, "stooq")]
+        finally:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM price WHERE source = 'stooq' AND close IN (101.5, 102.0)")
+                cur.execute("DELETE FROM company WHERE cik=%s", (CIK,))
+                cur.execute("DELETE FROM job_run WHERE target IN ('TSTX', 'all-loaded')")

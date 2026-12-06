@@ -19,7 +19,7 @@ on:
         description: "수집 범위"
         type: choice
         default: featured
-        options: [featured, sp500, universe, all]
+        options: [featured, sp500, universe, prices, all]
 
 concurrency:
   group: collect
@@ -64,6 +64,15 @@ jobs:
       - name: S&P 500 경량 (주 1회, 월요일)
         if: github.event.schedule == '17 22 * * 0' || inputs.scope == 'sp500' || inputs.scope == 'all'
         run: python -m app.collect.jobs --sp500 --trigger schedule
+
+      - name: 주가 (주요 종목 매회, service 기업 전체는 월요일)
+        if: github.event_name == 'schedule' || inputs.scope == 'prices' || inputs.scope == 'all'
+        run: |
+          if [ "${{ github.event.schedule }}" = "17 22 * * 0" ] || [ "${{ inputs.scope }}" = "all" ] || [ "${{ inputs.scope }}" = "prices" ]; then
+            python -m app.collect.jobs --prices sp500 --price-days 30 --trigger schedule
+          else
+            python -m app.collect.jobs --prices featured --price-days 30 --trigger schedule
+          fi
 
       - name: 전 종목 목록·서비스 상태
         if: github.event_name == 'schedule' || inputs.scope == 'universe' || inputs.scope == 'all'

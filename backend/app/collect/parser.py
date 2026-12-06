@@ -277,3 +277,72 @@ def sections(text: str) -> list[tuple[int, int, str]]:
     if spans:
         spans[-1][1] = len(text)
     return [tuple(x) for x in spans]
+
+
+# ================================================================ 10-K / 10-Q 본문 구간
+# 10-K: Item 1 Business → business, Item 7 MD&A → mdna. 10-Q: Part I Item 2 MD&A → mdna.
+# 목차(TOC)에도 같은 제목이 나오므로, 같은 항목 제목이 여러 번이면 다음 항목 제목까지의
+# 길이가 가장 긴 것을 본문으로 본다 (목차 항목은 몇십 자뿐이다).
+_ITEM = re.compile(r"(?i)^\W*(?:part\s+i{1,2}\W+)?item\s*(\d{1,2}[a-c]?)(?=[\s.:\-–—|]|$)[\s.:\-–—|]*(.*)$")
+_PART = re.compile(r"(?i)^\W*part\s+(i{1,2})\b")
+_MIN_BODY = 2000
+
+
+def _item_headings(text: str) -> list[tuple[int, str, str, str]]:
+    """(위치, 항목 번호, 제목 소문자, 파트) — 제목이 다음 줄에 있으면 붙여 읽는다."""
+    lines = _lines(text)
+    out, part = [], ""
+    for k, (s, _, line) in enumerate(lines):
+        stripped = line.strip(" |")
+        pm = _PART.match(stripped)
+        if pm and len(stripped) <= 120:
+            part = pm.group(1).upper()
+        m = _ITEM.match(stripped)
+        if not m or len(stripped) > 200:
+            continue
+        title = re.sub(r"[|\d\s]+$", "", m.group(2)).strip(" |.")
+        if len(title) < 4 and k + 1 < len(lines):
+            title = lines[k + 1][2].strip(" |")[:200]
+        out.append((s, m.group(1).upper(), title.lower(), part))
+    return out
+
+
+def _best_span(heads: list[tuple[int, str, str, str]], want, end_of_text: int) -> tuple[int, int] | None:
+    best = None
+    for i, (pos, key, title, part) in enumerate(heads):
+        if not want(key, title, part):
+            continue
+        nxt = next((h[0] for h in heads[i + 1:] if h[1] != key), end_of_text)
+        if nxt - pos >= _MIN_BODY and (best is None or nxt - pos > best[1] - best[0]):
+            best = (pos, nxt)
+    return best
+
+
+def _is_mdna(title: str) -> bool:
+    return "management" in title and "discussion" in title
+
+
+def periodic_sections(text: str, form: str) -> list[tuple[int, int, str]]:
+    """10-K/10-Q 본문을 business·mdna·other 구간으로 나눈다. 문서 전체를 겹치지 않게 덮는다."""
+    heads = _item_headings(text)
+    found: list[tuple[int, int, str]] = []
+    if form.startswith("10-K"):
+        b = _best_span(heads, lambda k, t, p: k == "1" and "business" in t, len(text))
+        m = _best_span(heads, lambda k, t, p: k == "7" and _is_mdna(t), len(text))
+        found += [(*b, "business")] if b else []
+        found += [(*m, "mdna")] if m else []
+    elif form.startswith("10-Q"):
+        m = _best_span(heads, lambda k, t, p: k == "2" and _is_mdna(t) and p != "II", len(text))
+        found += [(*m, "mdna")] if m else []
+    found.sort()
+    spans, pos = [], 0
+    for s, e, lab in found:
+        if s < pos:
+            continue
+        if s > pos:
+            spans.append((pos, s, "other"))
+        spans.append((s, e, lab))
+        pos = e
+    if pos < len(text):
+        spans.append((pos, len(text), "other"))
+    return spans

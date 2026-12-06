@@ -37,6 +37,7 @@ from .parser import doc_role, exhibit_type, html_to_text
 
 MAX_DOC_BYTES = 3_000_000
 MAX_DOCS_PER_FILING = 6
+MAX_OTHER_8K = 12                       # 기업당 실적 외 8-K(7.01·8.01) 최대 확인 건수
 GRADE_ORDER = "ABNX"
 
 # Demo set (provisional until the team decides): every one gives numeric guidance in its 8-K
@@ -60,6 +61,8 @@ class CompanyResult:
     documents_missing: int = 0
     documents_skipped: int = 0          # light mode: exhibits without guidance are not stored
     sections: int = 0
+    periodic_docs: int = 0              # 10-K / 10-Q 본문 (business·mdna 구간)
+    other_8k_docs: int = 0              # 실적 발표 외 8-K(7.01·8.01) 중 가이던스가 있는 첨부
     actual_rows: int = 0
     error: str = ""
     skipped_done: bool = False
@@ -94,6 +97,16 @@ def earnings_8ks(rows: list[dict], since: str, max_n: int) -> list[dict]:
         if out:
             return sorted(out, key=lambda r: r["filingDate"], reverse=True)[:max_n]
     return []
+
+
+def other_8ks(rows: list[dict], since: str, max_n: int) -> list[dict]:
+    """실적 발표가 아닌 8-K 중 Item 7.01(Reg FD·투자자 자료)·8.01(기타) — 투자자의 날 목표, 가이던스 수정."""
+    out = []
+    for r in rows:
+        items = set((r["items"] or "").split(","))
+        if r["form"] in ("8-K", "8-K/A") and r["filingDate"] >= since and "2.02" not in items and items & {"7.01", "8.01"}:
+            out.append(r)
+    return sorted(out, key=lambda r: r["filingDate"], reverse=True)[:max_n]
 
 
 def exhibit_list(sec: SecClient, cik: str, acc: str, primary: str) -> list[dict]:
@@ -157,19 +170,40 @@ def _upsert_filing(cur, sec: SecClient, cik: str, r: dict, is_earnings: bool) ->
     return bool(cur.fetchone()[0])
 
 
+def _write_sections(cur, doc_id: int, spans: list[tuple[int, int, str]]) -> int:
+    cur.execute("DELETE FROM document_section WHERE document_id = %s", (doc_id,))
+    rows = [(doc_id, lab, a, b) for a, b, lab in spans if b > a]
+    cur.executemany("INSERT INTO document_section (document_id, section, char_start, char_end) VALUES (%s, %s, %s, %s)",
+                    rows)
+    return len(rows)
+
+
 def _store_document(cur, accession: str, doc: dict, raw: bytes, res: CompanyResult,
-                    light: bool = False) -> sec_mod.Detection | None:
+                    light: bool = False, periodic_form: str | None = None,
+                    require_guidance: bool = False) -> sec_mod.Detection | None:
+    """원문 1건 저장. periodic_form이 있으면 10-K/10-Q 본문(구간 business·mdna), 아니면 8-K 첨부.
+    원문이 같으면 다시 쓰지 않지만, 구간이 없는 문서(예전 적재분)는 구간만 채운다."""
     sha = hashlib.sha256(raw).hexdigest()
     html = raw.decode("utf-8", "replace")
     text = html_to_text(html)
-    det = sec_mod.detect(text)
+    if periodic_form:
+        det = sec_mod.Detection("N", [], "")
+        spans = sec_mod.periodic_sections(text, periodic_form)
+    else:
+        det = sec_mod.detect(text)
+        spans = sec_mod.sections(text)
     cur.execute("SELECT id, sha256 FROM raw_document WHERE accession = %s AND name = %s", (accession, doc["name"]))
     row = cur.fetchone()
     if row and row[1] == sha:
         res.documents_unchanged += 1
+        cur.execute("SELECT 1 FROM document_section WHERE document_id = %s LIMIT 1", (row[0],))
+        if cur.fetchone() is None:                      # 구간 채우기 (003 이전 적재분)
+            cur.execute("UPDATE raw_document SET guidance_grade = %s, guidance_metrics = %s WHERE id = %s",
+                        (None if periodic_form else det.grade, det.metrics or None, row[0]))
+            res.sections += _write_sections(cur, row[0], spans)
         return det
-    role = doc_role(doc["name"], exhibit_type(html), text)
-    if light and det.grade == "N" and role != "press_release":
+    role = "primary" if periodic_form else doc_role(doc["name"], exhibit_type(html), text)
+    if (light and det.grade == "N" and role != "press_release") or (require_guidance and det.grade == "N"):
         res.documents_skipped += 1
         return det
     cur.execute("""INSERT INTO raw_document (accession, name, doc_role, url, size_bytes, sha256, text,
@@ -180,13 +214,10 @@ def _store_document(cur, accession: str, doc: dict, raw: bytes, res: CompanyResu
                        guidance_grade = EXCLUDED.guidance_grade, guidance_metrics = EXCLUDED.guidance_metrics,
                        fetched_at = now()
                    RETURNING id""",
-                (accession, doc["name"], role, doc["url"], len(raw), sha, text, det.grade, det.metrics or None))
+                (accession, doc["name"], role, doc["url"], len(raw), sha, text,
+                 None if periodic_form else det.grade, det.metrics or None))
     doc_id = cur.fetchone()[0]
-    cur.execute("DELETE FROM document_section WHERE document_id = %s", (doc_id,))
-    spans = sec_mod.sections(text)
-    cur.executemany("INSERT INTO document_section (document_id, section, char_start, char_end) VALUES (%s, %s, %s, %s)",
-                    [(doc_id, lab, s, e) for s, e, lab in spans if e > s])
-    res.sections += len(spans)
+    res.sections += _write_sections(cur, doc_id, spans)
     res.documents_new += 1
     return det
 
@@ -232,7 +263,8 @@ def _service_status(ftype: str, has_xbrl: bool | None, grade: str) -> tuple[str,
 
 # ---------------------------------------------------------------- one company
 def ingest_company(conn, sec: SecClient, ticker: str, since: str, max_8k: int = 4,
-                   actuals_since: str = "2021-01-01", featured: bool = False, light: bool = False) -> CompanyResult:
+                   actuals_since: str = "2021-01-01", featured: bool = False, light: bool = False,
+                   periodic: bool = True, other_8k: bool = True) -> CompanyResult:
     """light=True: only exhibits with guidance (and press releases) are stored, and XBRL from 2023;
     for wide coverage (S&P 500) within the free database size."""
     res = CompanyResult(ticker=ticker.upper())
@@ -247,10 +279,10 @@ def ingest_company(conn, sec: SecClient, ticker: str, since: str, max_8k: int = 
         _upsert_company(cur, cik, subs, rows, featured)
 
         earnings = earnings_8ks(rows, since, max_8k)
-        periodic = [r for r in rows if r["form"].split("/")[0] in ("10-Q", "10-K") and r["filingDate"] >= since]
+        periodic_rows = [r for r in rows if r["form"].split("/")[0] in ("10-Q", "10-K") and r["filingDate"] >= since]
         for r in earnings:
             res.new_filings += _upsert_filing(cur, sec, cik, r, True)
-        for r in periodic:
+        for r in periodic_rows:
             res.new_filings += _upsert_filing(cur, sec, cik, r, False)
         res.earnings_filings = len(earnings)
 
@@ -264,6 +296,36 @@ def ingest_company(conn, sec: SecClient, ticker: str, since: str, max_8k: int = 
                 det = _store_document(cur, r["accessionNumber"], doc, raw, res, light)
                 if det:
                     grades.append(det)
+        if periodic and not light:                       # 10-K Item 1·7, 10-Q Item 2 (기획서 07장)
+            for r in periodic_rows:
+                doc = {"name": r["primaryDocument"],
+                       "url": f"{sec.archive_base(cik, r['accessionNumber'])}/{r['primaryDocument']}"}
+                raw = sec.get(doc["url"])
+                if raw is None:
+                    res.documents_missing += 1
+                    continue
+                before = res.documents_new
+                _store_document(cur, r["accessionNumber"], doc, raw, res, periodic_form=r["form"])
+                res.periodic_docs += res.documents_new - before
+
+        if other_8k and not light:                       # 8-K 7.01·8.01 중 가이던스가 있는 첨부만
+            for r in other_8ks(rows, since, MAX_OTHER_8K):
+                docs = []
+                for doc in exhibit_list(sec, cik, r["accessionNumber"], r["primaryDocument"]):
+                    raw = sec.get(doc["url"])
+                    if raw is not None:
+                        docs.append((doc, raw))
+                keep = [(d, raw) for d, raw in docs if sec_mod.detect(html_to_text(raw.decode("utf-8", "replace"))).grade != "N"]
+                if not keep:
+                    continue
+                res.new_filings += _upsert_filing(cur, sec, cik, r, False)
+                for d, raw in keep:
+                    before = res.documents_new
+                    det = _store_document(cur, r["accessionNumber"], d, raw, res, require_guidance=True)
+                    res.other_8k_docs += res.documents_new - before
+                    if det:
+                        grades.append(det)
+
         if grades:
             best = min(grades, key=lambda d: GRADE_ORDER.index(d.grade))
             res.grade = best.grade
@@ -308,8 +370,8 @@ def _done_today(conn, ticker: str, sec: SecClient) -> bool:
 
 def run(conn, sec: SecClient, tickers: list[str], since: str, max_8k: int = 4, actuals_since: str = "2021-01-01",
         featured: bool = False, trigger: str = "manual", log=print, light: bool = False,
-        skip_done: bool = False, max_db_mb: float | None = None, target: str | None = None
-        ) -> tuple[int, list[CompanyResult]]:
+        skip_done: bool = False, max_db_mb: float | None = None, target: str | None = None,
+        periodic: bool = True, other_8k: bool = True) -> tuple[int, list[CompanyResult]]:
     params = {"tickers": tickers if len(tickers) <= 50 else f"{len(tickers)} tickers", "since": since,
               "max_8k": max_8k, "actuals_since": actuals_since, "offline": sec.offline, "light": light,
               "max_db_mb": max_db_mb}
@@ -331,13 +393,14 @@ def run(conn, sec: SecClient, tickers: list[str], since: str, max_8k: int = 4, a
             log(f"[{i}/{len(tickers)}] {t.upper():<6} skipped (already loaded today)")
             continue
         try:
-            r = ingest_company(conn, sec, t, since, max_8k, actuals_since, featured, light)
+            r = ingest_company(conn, sec, t, since, max_8k, actuals_since, featured, light, periodic, other_8k)
         except Exception as e:                       # one company failing must not stop the batch
             r = CompanyResult(ticker=t.upper(), error=f"{type(e).__name__}: {e}"[:500])
         results.append(r)
         log(f"[{i}/{len(tickers)}] {r.ticker:<6} grade={r.grade} 8-K={r.earnings_filings} "
             f"docs new={r.documents_new} same={r.documents_unchanged} missing={r.documents_missing} "
-            f"sections={r.sections} actual={r.actual_rows}" + (f" skipped={r.documents_skipped}" if light else "")
+            f"sections={r.sections} actual={r.actual_rows}"
+            + (f" 10K/Q={r.periodic_docs} other8K={r.other_8k_docs}" if not light else "") + (f" skipped={r.documents_skipped}" if light else "")
             + (f"  ERROR {r.error}" if r.error else ""))
     n_err = sum(bool(r.error) for r in results)
     status = ("success" if n_err == 0 and not stopped else "failed" if results and n_err == len(results)
@@ -367,6 +430,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-db-mb", type=float, default=None,
                     help="stop before the next company when the database is larger (default 400 with --sp500)")
     ap.add_argument("--skip-done", action="store_true", help="skip companies already loaded in the last 20 hours")
+    ap.add_argument("--skip-periodic", action="store_true", help="do not store 10-K/10-Q bodies (Item 1, 7 / Item 2)")
+    ap.add_argument("--skip-other-8k", action="store_true", help="do not check 8-K Items 7.01/8.01")
+    ap.add_argument("--prices", choices=["featured", "sp500", "all-loaded"], default=None,
+                    help="daily closes into price (Yahoo chart, Stooq fallback)")
+    ap.add_argument("--price-days", type=int, default=760, help="days of price history (default about 2 years)")
     ap.add_argument("--since", default=(date.today() - timedelta(days=365)).isoformat(),
                     help="earnings 8-K / 10-Q / 10-K filed on or after (default: one year ago)")
     ap.add_argument("--max-8k", type=int, default=4, help="latest earnings 8-Ks per company (default 4)")
@@ -397,8 +465,8 @@ def main(argv: list[str] | None = None) -> int:
             a.max_8k = 8
         if a.actuals_since == ap.get_default("actuals_since"):
             a.actuals_since = "2023-01-01"      # two years of guidance + the year before for comparison
-    if not tickers and not a.universe:
-        ap.error("give --universe, --featured, --sp500 or --tickers")
+    if not tickers and not a.universe and not a.prices:
+        ap.error("give --universe, --featured, --sp500, --tickers or --prices")
     if not a.database_url.startswith(("postgres://", "postgresql://")):
         ap.error("DATABASE_URL must point at PostgreSQL (Supabase session pooler or local)")
     try:
@@ -413,7 +481,11 @@ def main(argv: list[str] | None = None) -> int:
             job_id, _ = universe.run(conn, sec, a.seed or universe.SEED, trigger=a.trigger)
         if tickers:
             job_id, results = run(conn, sec, tickers, a.since, a.max_8k, a.actuals_since, a.featured, a.trigger,
-                                  light=a.light, skip_done=a.skip_done, max_db_mb=a.max_db_mb, target=target)
+                                  light=a.light, skip_done=a.skip_done, max_db_mb=a.max_db_mb, target=target,
+                                  periodic=not a.skip_periodic, other_8k=not a.skip_other_8k)
+        if a.prices:
+            from . import prices
+            job_id, _ = prices.run(conn, a.prices, days=a.price_days, offline=a.offline, trigger=a.trigger)
         with conn.cursor() as cur:
             cur.execute("SELECT status FROM job_run WHERE id = %s", (job_id,))
             status = cur.fetchone()[0]

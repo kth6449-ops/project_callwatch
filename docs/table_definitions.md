@@ -1,4 +1,4 @@
-# CallWatch 테이블 정의서 (A 소유, v0.6)
+# CallWatch 테이블 정의서 (A 소유, v0.7)
 
 - 작성: A 파트(데이터 수집·저장) · 2026-12-06 갱신 (새 저장소 `project_callwatch`로 이전)
 - 마이그레이션: `backend/db/migrations/001_normalized_schema.sql`, `002_vector_search.sql`, `003_gemini_768_sections.sql`
@@ -230,6 +230,23 @@ SEC `company_tickers_exchange.json`(요청 1건)으로 SEC에 등록된 미국 �
 | S&P 500(경량) | 시드 파일 A·B 등급 408곳 | `--sp500` | 2년치 8-K 중 가이던스가 있는 부속서류와 보도자료만, 구간, 2023년 이후 실적 |
 
 현재 Supabase(2026-11-29 적재): 기업 415곳, 원문 3,802건, 실적 90,679행, 종목 목록 7,988곳, 156MB(31%). 이때는 A가 문단까지 만들어 `document_chunk`에 18,462개가 있다(임베딩 없음). 문단은 이제 B 범위이므로 B가 자기 분할기로 다시 만들 때 비우거나 비교용으로 쓴다(COLLAB 참조). `--sp500`은 DB가 400MB를 넘으면 다음 기업 전에 멈추고, 다시 실행하면 최근 20시간 안에 넣은 기업은 건너뛴다.
+
+## 4-4. 기획서 07장 데이터 소스와 수집 현황 (12-06)
+
+| 원천 | 내용 | 수집 | 저장 위치 |
+|---|---|---|---|
+| SEC submissions | 8-K·10-Q·10-K 공시 목록 | 주요 종목·S&P 500 경량 | `filing` |
+| 8-K Item 2.02 첨부 | 실적 보도자료, CFO 코멘터리, 발표자료 (가이던스 주 원천) | 주요 종목 2년 전부, 경량은 가이던스 있는 문서 | `raw_document` + `document_section`(outlook·quote·other·results) |
+| 8-K Item 7.01·8.01 첨부 | 투자자의 날 장기 목표, 가이던스 수정 | 주요 종목, 가이던스가 탐지된 첨부만 | 같음 (`filing.is_earnings = false`) |
+| 10-K 본문 | Item 1 사업(전략), Item 7 MD&A | 주요 종목 2년 | `raw_document`(`doc_role = 'primary'`) + `document_section`(business·mdna·other) |
+| 10-Q 본문 | Part I Item 2 MD&A | 주요 종목 2년 | 같음 (mdna·other) |
+| SEC XBRL companyfacts | 실적 수치 | 주요 종목 2021~, 경량 2023~ | `actual` |
+| SEC 종목 디렉터리 | 전 상장사 티커 | 전체 | `company`, `ticker` |
+| 주가 | 일별 종가 (Yahoo 조정 종가, 실패 시 Stooq) | `--prices featured` / `sp500` (service 기업) | `price` (`source` = `yahoo_adj` · `stooq`) |
+| 6-K·20-F | 외국 기업 | 데모 후 | — |
+| 어닝콜 원문 | — | 기획서에서 제외 | — |
+
+10-K·10-Q 구간은 목차에도 같은 항목 제목이 나오므로, 같은 항목이 여러 번 나오면 다음 항목 제목까지가 가장 긴 것을 본문으로 본다. 원문이 같아 다시 쓰지 않는 문서라도 `document_section`이 없으면 구간을 채운다(003 이전 적재분).
 
 ## 5. 파트 간 합의가 필요한 항목 (12/06)
 
