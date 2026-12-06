@@ -22,6 +22,10 @@ MIGRATIONS = BACKEND / "db" / "migrations"
 _NAME = re.compile(r"^(\d{3})_[a-z0-9_]+\.sql$")
 
 
+class MigrationMismatch(RuntimeError):
+    """schema_migrations의 sha256과 파일 내용이 다르다."""
+
+
 def files(folder: Path = MIGRATIONS) -> list[Path]:
     found = sorted(p for p in folder.glob("*.sql") if _NAME.match(p.name))
     nums = [p.name[:3] for p in found]
@@ -36,8 +40,14 @@ def apply(conn, status_only: bool = False, folder: Path = MIGRATIONS, log=print)
         version TEXT PRIMARY KEY, name TEXT NOT NULL, sha256 TEXT NOT NULL,
         applied_at TIMESTAMPTZ NOT NULL DEFAULT now())""")
     applied = {v: h for v, h in conn.execute("SELECT version, sha256 FROM schema_migrations").fetchall()}
+    paths = files(folder)
+    changed = [p.name for p in paths if p.name[:3] in applied
+               and applied[p.name[:3]] != hashlib.sha256(p.read_text(encoding="utf-8").encode()).hexdigest()]
+    if changed and not status_only:
+        raise MigrationMismatch("이미 적용된 마이그레이션 파일이 바뀌었습니다: " + ", ".join(changed)
+                                + " — 파일을 되돌리고, 바꿀 내용은 다음 번호 파일로 추가하세요. 아무것도 적용하지 않았습니다.")
     done = 0
-    for path in files(folder):
+    for path in paths:
         ver, sql = path.name[:3], path.read_text(encoding="utf-8")
         digest = hashlib.sha256(sql.encode()).hexdigest()
         if ver in applied:
@@ -64,6 +74,9 @@ def main(argv: list[str]) -> int:
     except DatabaseUrlMissing as e:
         print(e)
         return 2
+    except MigrationMismatch as e:
+        print(e)
+        return 3
     return 0
 
 

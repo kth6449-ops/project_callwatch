@@ -111,6 +111,53 @@ def test_first_reported_kept_and_restatement_stored():
     assert len(first) == 1 and first[0].value == 100 and (first[0].fiscal_year, first[0].fiscal_period) == (2025, "Q1")
 
 
+def test_first_report_under_older_tag_is_kept():
+    # 최초 10-Q는 옛 태그(SalesRevenueNet=100), 이듬해 비교 공시는 우선순위가 높은 새 태그(104)
+    facts = {"facts": {"us-gaap": {
+        "SalesRevenueNet": {"units": {"USD": [
+            _fact("2025-01-01", "2025-03-31", 100, "0000000001-25-000001", "2025-05-01")]}},
+        "RevenueFromContractWithCustomerExcludingAssessedTax": {"units": {"USD": [
+            _fact("2025-01-01", "2025-03-31", 104, "0000000001-26-000001", "2026-05-01")]}},
+    }}}
+    rows = A.build(facts, fye="1231", since="2025-01-01", metrics=["revenue"])
+    first = [r for r in rows if r.is_first_reported]
+    assert len(rows) == 2 and len(first) == 1
+    assert (first[0].value, first[0].concept) == (100, "SalesRevenueNet")
+
+
+def test_basic_eps_and_costs_and_expenses_not_used_as_fallback():
+    facts = {"facts": {"us-gaap": {
+        "EarningsPerShareBasic": {"units": {"USD/shares": [
+            _fact("2025-01-01", "2025-03-31", 1.1, "0000000001-25-000001", "2025-05-01")]}},
+        "CostsAndExpenses": {"units": {"USD": [
+            _fact("2025-01-01", "2025-03-31", 900, "0000000001-25-000001", "2025-05-01")]}},
+    }}}
+    assert A.build(facts, fye="1231", since="2025-01-01", metrics=["eps", "operating_expenses"]) == []
+
+
+def test_migrate_refuses_when_applied_file_changed(tmp_path):
+    import hashlib
+
+    from app.core import migrate
+
+    (tmp_path / "001_a.sql").write_text("SELECT 1;", encoding="utf-8")
+    (tmp_path / "002_b.sql").write_text("SELECT 2;", encoding="utf-8")
+    ran: list[str] = []
+
+    class Conn:
+        def execute(self, sql, params=None):
+            ran.append(sql)
+            return self
+
+        def fetchall(self):
+            return [("001", hashlib.sha256(b"SELECT 0;").hexdigest())]   # DB에는 다른 내용으로 적용됨
+
+    with pytest.raises(migrate.MigrationMismatch):
+        migrate.apply(Conn(), folder=tmp_path, log=lambda *_: None)
+    assert "SELECT 2;" not in ran                                       # 다음 파일을 적용하지 않음
+    migrate.apply(Conn(), status_only=True, folder=tmp_path, log=lambda *_: None)   # --status는 보여만 준다
+
+
 def test_cash_flow_quarter_derived_from_year_to_date():
     facts = {"facts": {"us-gaap": {"PaymentsToAcquirePropertyPlantAndEquipment": {"units": {"USD": [
         _fact("2025-01-01", "2025-03-31", 10, "0000000001-25-000001", "2025-05-01"),
@@ -427,6 +474,17 @@ def test_pipeline_periodic_other_8k_backfill_and_prices(tmp_path):
                 cur.execute("""SELECT count(*) FROM document_section s JOIN raw_document d ON d.id = s.document_id
                                WHERE d.accession = %s AND s.section = 'outlook'""", (ACC,))
                 assert cur.fetchone()[0] == 1
+
+            # 이미 저장된 원문의 내용이 달라져도 덮어쓰지 않는다 (B의 청크 위치 보호)
+            with conn.cursor() as cur:
+                cur.execute("SELECT id, text FROM raw_document WHERE accession=%s ORDER BY id LIMIT 1", (ACC,))
+                doc_id, text0 = cur.fetchone()
+                cur.execute("UPDATE raw_document SET sha256 = repeat('0', 64) WHERE id=%s", (doc_id,))
+            _, res3 = pipeline.run(conn, sec, ["TSTX"], since="2026-01-01", log=lambda *_: None)
+            assert res3[0].documents_changed >= 1 and res3[0].documents_new == 0
+            with conn.cursor() as cur:
+                cur.execute("SELECT text, sha256 FROM raw_document WHERE id=%s", (doc_id,))
+                assert cur.fetchone() == (text0, "0" * 64)
 
             # 주가: Yahoo 실패 → Stooq
             def fake(url):

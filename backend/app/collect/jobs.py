@@ -58,6 +58,8 @@ class CompanyResult:
     earnings_filings: int = 0
     documents_new: int = 0
     documents_unchanged: int = 0
+    documents_changed: int = 0          # 이미 저장된 문서인데 내용이 달라짐 → 덮어쓰지 않음
+    grade_kept: bool = False            # 첨부 누락으로 등급 갱신을 건너뜀
     documents_missing: int = 0
     documents_skipped: int = 0          # light mode: exhibits without guidance are not stored
     sections: int = 0
@@ -194,6 +196,11 @@ def _store_document(cur, accession: str, doc: dict, raw: bytes, res: CompanyResu
         spans = sec_mod.sections(text)
     cur.execute("SELECT id, sha256 FROM raw_document WHERE accession = %s AND name = %s", (accession, doc["name"]))
     row = cur.fetchone()
+    if row and row[1] != sha:
+        # SEC 원문은 accession 단위로 바뀌지 않는다. 내용이 달라졌다면 덮어쓰지 않는다:
+        # B가 만든 청크·임베딩이 기존 text의 글자 위치를 가리키기 때문이다.
+        res.documents_changed += 1
+        return None
     if row and row[1] == sha:
         res.documents_unchanged += 1
         cur.execute("SELECT 1 FROM document_section WHERE document_id = %s LIMIT 1", (row[0],))
@@ -222,7 +229,7 @@ def _store_document(cur, accession: str, doc: dict, raw: bytes, res: CompanyResu
     return det
 
 
-def _store_actuals(cur, cik: str, rows: list[actuals_mod.ActualRow]) -> int:
+def _store_actuals(cur, cik: str, rows: list[actuals_mod.ActualRow], since: str | None = None) -> int:
     """Batched upsert (one round trip per batch matters over the network). Returns rows newly inserted."""
     sql = """INSERT INTO actual (cik, metric, concept, period_start, period_end, fiscal_year, fiscal_period, value,
                                  unit, accession, form, filed_at, is_first_reported, is_derived, derived_from)
@@ -246,6 +253,12 @@ def _store_actuals(cur, cik: str, rows: list[actuals_mod.ActualRow]) -> int:
             ids[r.key] = rid
             written += int(inserted)
             cur.nextset()
+    if since and ids:
+        # 이번 규칙으로 더 이상 만들어지지 않는 예전 행(바뀐 태그 우선순위, 뺀 대체 태그)은 지우지 않고
+        # 최초 보고 표시만 내린다. verdict가 actual.id를 참조할 수 있기 때문이다.
+        cur.execute("""UPDATE actual SET is_first_reported = FALSE
+                       WHERE cik = %s AND period_end >= %s AND is_first_reported AND NOT (id = ANY(%s))""",
+                    (cik, since, list(ids.values())))
     return written
 
 
@@ -286,12 +299,14 @@ def ingest_company(conn, sec: SecClient, ticker: str, since: str, max_8k: int = 
             res.new_filings += _upsert_filing(cur, sec, cik, r, False)
         res.earnings_filings = len(earnings)
 
-        grades: list[sec_mod.Detection] = []
+        grades: list[sec_mod.Detection] = []          # 회사 등급은 실적 발표 공시로만 정한다
+        earnings_missing = 0
         for r in earnings:
             for doc in exhibit_list(sec, cik, r["accessionNumber"], r["primaryDocument"]):
                 raw = sec.get(doc["url"])
                 if raw is None:
                     res.documents_missing += 1
+                    earnings_missing += 1
                     continue
                 det = _store_document(cur, r["accessionNumber"], doc, raw, res, light)
                 if det:
@@ -321,10 +336,8 @@ def ingest_company(conn, sec: SecClient, ticker: str, since: str, max_8k: int = 
                 res.new_filings += _upsert_filing(cur, sec, cik, r, False)
                 for d, raw in keep:
                     before = res.documents_new
-                    det = _store_document(cur, r["accessionNumber"], d, raw, res, require_guidance=True)
+                    _store_document(cur, r["accessionNumber"], d, raw, res, require_guidance=True)
                     res.other_8k_docs += res.documents_new - before
-                    if det:
-                        grades.append(det)
 
         if grades:
             best = min(grades, key=lambda d: GRADE_ORDER.index(d.grade))
@@ -337,15 +350,21 @@ def ingest_company(conn, sec: SecClient, ticker: str, since: str, max_8k: int = 
         has_xbrl = bool(facts and facts.get("facts", {}).get("us-gaap")) if (facts or not sec.offline) else None
         if facts:
             built = actuals_mod.build(facts, fye=subs.get("fiscalYearEnd") or None, since=actuals_since)
-            res.actual_rows = _store_actuals(cur, cik, built)
+            res.actual_rows = _store_actuals(cur, cik, built, since=actuals_since)
 
         status, reason = _service_status(filer_type(rows), has_xbrl, res.grade)
         if not earnings and sec.offline:
             status, reason = "pending", "오프라인 실행 — 캐시에 공시 없음"
-        cur.execute("""UPDATE company SET has_xbrl = COALESCE(%s, has_xbrl), guidance_grade = %s,
-                           guidance_grade_at = %s, service_status = %s, service_reason = %s, updated_at = now()
-                       WHERE cik = %s""",
-                    (has_xbrl, res.grade, date.today(), status, reason, cik))
+        if earnings_missing and res.grade in ("N", "X"):
+            # 첨부를 다 받지 못한 채 '가이던스 없음'으로 판정되면 기존 등급을 유지한다
+            res.grade_kept = True
+            cur.execute("UPDATE company SET has_xbrl = COALESCE(%s, has_xbrl), updated_at = now() WHERE cik = %s",
+                        (has_xbrl, cik))
+        else:
+            cur.execute("""UPDATE company SET has_xbrl = COALESCE(%s, has_xbrl), guidance_grade = %s,
+                               guidance_grade_at = %s, service_status = %s, service_reason = %s, updated_at = now()
+                           WHERE cik = %s""",
+                        (has_xbrl, res.grade, date.today(), status, reason, cik))
     return res
 
 
@@ -382,7 +401,7 @@ def run(conn, sec: SecClient, tickers: list[str], since: str, max_8k: int = 4, a
     results: list[CompanyResult] = []
     stopped = ""
     for i, t in enumerate(tickers, 1):
-        if max_db_mb and (i == 1 or i % 10 == 0):
+        if max_db_mb:                                    # 기업마다 적재 전에 검사
             size = _db_mb(conn)
             if size > max_db_mb:
                 stopped = f"stopped before {t}: database {size:,.0f} MB > limit {max_db_mb:,.0f} MB"
@@ -398,7 +417,7 @@ def run(conn, sec: SecClient, tickers: list[str], since: str, max_8k: int = 4, a
             r = CompanyResult(ticker=t.upper(), error=f"{type(e).__name__}: {e}"[:500])
         results.append(r)
         log(f"[{i}/{len(tickers)}] {r.ticker:<6} grade={r.grade} 8-K={r.earnings_filings} "
-            f"docs new={r.documents_new} same={r.documents_unchanged} missing={r.documents_missing} "
+            f"docs new={r.documents_new} same={r.documents_unchanged} missing={r.documents_missing} changed={r.documents_changed} "
             f"sections={r.sections} actual={r.actual_rows}"
             + (f" 10K/Q={r.periodic_docs} other8K={r.other_8k_docs}" if not light else "") + (f" skipped={r.documents_skipped}" if light else "")
             + (f"  ERROR {r.error}" if r.error else ""))

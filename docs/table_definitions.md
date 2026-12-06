@@ -255,7 +255,7 @@ SEC `company_tickers_exchange.json`(요청 1건)으로 SEC에 등록된 미국 �
 | 1 | 임베딩 차원·모델 | 768 / Gemini `gemini-embedding-001` (003 반영) | B |
 | 2 | 문단 분할 주체 | B (A는 `document_section`까지) | B |
 | 3 | section 분류 값 | outlook·quote·business·mdna·results·other | B |
-| 4 | metric 이름 | `actual.metric` 값: revenue, gross_profit, cost_of_revenue, operating_expenses, operating_income, net_income, eps(희석), capex, operating_cash_flow, net_interest_income, noninterest_expense (`app/collect/xbrl.py`). COLLAB 3.2의 `eps_diluted`와 맞출 것 | B, C |
+| 4 | metric 이름 | `actual.metric` 값: revenue, gross_profit, cost_of_revenue, operating_expenses, operating_income, net_income, eps(희석. 기본 EPS로 대체하지 않음), capex, operating_cash_flow, net_interest_income, noninterest_expense (`app/collect/xbrl.py`). COLLAB 3.2의 `eps_diluted`와 맞출 것 | B, C |
 | 5 | ±% 가이던스 저장 방식 | low/high로 환산 + point에 중간값 | B, C |
 | 6 | 판정 상태·거리 등급 | above·within·below·pending·reference, 1~5 | C, D |
 | 7 | 포트폴리오 owner 값 | 브라우저 id(기존 `user_id`와 동일) | D |

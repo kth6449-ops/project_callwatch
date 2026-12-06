@@ -30,11 +30,10 @@ METRICS: dict[str, dict] = {
         "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueGoodsNet"]},
     "gross_profit": {"kind": "amount", "concepts": ["GrossProfit"]},
     "cost_of_revenue": {"kind": "amount", "concepts": ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold"]},
-    "operating_expenses": {"kind": "amount", "concepts": ["OperatingExpenses", "CostsAndExpenses"]},
+    "operating_expenses": {"kind": "amount", "concepts": ["OperatingExpenses"]},
     "operating_income": {"kind": "amount", "concepts": ["OperatingIncomeLoss"]},
     "net_income": {"kind": "amount", "concepts": ["NetIncomeLoss", "ProfitLoss"]},
-    "eps": {"kind": "per_share", "concepts": ["EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted",
-                                             "EarningsPerShareBasic"]},
+    "eps": {"kind": "per_share", "concepts": ["EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted"]},
     "capex": {"kind": "amount", "concepts": ["PaymentsToAcquirePropertyPlantAndEquipment",
                                             "PaymentsToAcquireProductiveAssets"]},
     "operating_cash_flow": {"kind": "amount", "concepts": ["NetCashProvidedByUsedInOperatingActivities"]},
@@ -124,10 +123,10 @@ def build(facts: dict, fye: str | None = None, since: str = "2021-01-01",
         if not concepts:            # ratios (gross_margin ...) are computed by C from components
             continue
         unit = "USD/shares" if spec["kind"] == "per_share" else "USD"
-        # (start, end) -> concept chosen by priority, and all reports of it
-        chosen: dict[tuple, str] = {}
-        reports: dict[tuple, dict[str, dict]] = defaultdict(dict)   # period -> accn -> fact
-        for concept in concepts:
+        # period -> accn -> fact. Concept priority only breaks ties inside one filing, so a period first
+        # reported under an older tag (e.g. SalesRevenueNet) keeps that first report.
+        reports: dict[tuple, dict[str, dict]] = defaultdict(dict)
+        for rank, concept in enumerate(concepts):
             for f in gaap.get(concept, {}).get("units", {}).get(unit, []):
                 form = (f.get("form") or "").split("/")[0]
                 if "start" not in f or form not in ("10-Q", "10-K") or f["end"] < since:
@@ -136,11 +135,9 @@ def build(facts: dict, fye: str | None = None, since: str = "2021-01-01",
                 if not (YTD_DAYS[0] <= d <= YTD_DAYS[1]):
                     continue
                 p = (f["start"], f["end"])
-                if chosen.setdefault(p, concept) != concept:
-                    continue
                 prev = reports[p].get(f["accn"])
-                if prev is None:
-                    reports[p][f["accn"]] = {**f, "concept": concept}
+                if prev is None or rank < prev["_rank"]:
+                    reports[p][f["accn"]] = {**f, "concept": concept, "_rank": rank}
 
         first: dict[tuple, ActualRow] = {}      # every period's first-reported row (incl. YTD, used for derivation)
         for p, by_accn in reports.items():
