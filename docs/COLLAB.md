@@ -13,7 +13,7 @@
 
 | 파트 | 담당 | 브랜치 | 지금 하는 일 | 막힌 것 | 갱신 |
 |---|---|---|---|---|---|
-| A 데이터 수집·저장 | 송수원 (확정 필요) | `feat/collect` | Supabase 구축 | | 12-05 |
+| A 데이터 수집·저장 | 송수원 | `feat/collect` | A 코드 PR(`feat/collect`): 스키마 001~003, 수집기, 종목 목록, 정기 수집. Supabase에 주요 8종목·S&P 500 경량 적재됨(11-29) | | 12-06 |
 | B AI 추출·검색 | Graham | `feat/embedding` | 0단계 완료. 1단계 청크 분할 작성 중(일시 중단, 재개 메모는 6장) | 3단계부터 DB 접속 정보 필요 (R-001) | 12-06 |
 | C 판정·리스크 | 미정 | `feat/engine` | | | |
 | D 서비스·UI | 미정 | `feat/api`, `feat/web` | | | |
@@ -22,9 +22,12 @@
 
 | ID | 날짜 | 요청 → 받는 쪽 | 내용 | 필요 시점 | 상태 |
 |---|---|---|---|---|---|
-| R-001 | 12-05 | B → A | Supabase 접속 정보(`DATABASE_URL`) 공유. 저장소에 올리지 말고 개인 메시지로 전달 | B 3단계 전 (12-06) | 열림 |
-| R-002 | 12-05 | B → A | `document_chunk` 테이블과 pgvector 확장 생성. 제안 스키마는 3.1 | 12-06 | 열림 |
-| R-003 | 12-05 | B → A | B가 `collect/edgar.py`에 실적 보도자료 수집 임시 구현을 먼저 만든다. A가 정식 구현으로 교체 | 알림 | 열림 |
+| R-010 | 12-06 | A → B·C | 실적 지표 이름: `actual.metric`은 `eps`(희석 EPS)로 저장 중. 3.2 제안의 `eps_diluted`와 하나로 맞추기. 나머지 이름은 3.2 예시와 같음 | B 가이던스 추출 전 | 열림 |
+| R-009 | 12-06 | A → 저장소 관리자 | Actions Secrets 등록: `DATABASE_URL`(Supabase Session pooler), `SEC_USER_AGENT`. 정기 수집(`collect.yml`)에 필요 | 12-08 | 열림 |
+| R-008 | 12-06 | A → B | 문단 분할은 B 범위로 정리. A는 원문(`raw_document`)과 구간 위치(`document_section`)까지 넘긴다. 11-29에 A가 미리 만든 문단 18,462개(임베딩 없음)를 비울지, B 결과와 비교용으로 둘지 결정. B 1단계 실습용 실제 문서는 `raw_document`에서 바로 꺼내 쓸 수 있음(NVDA 8-K 등) | B 3단계 전 | 열림 |
+| R-001 | 12-05 | B → A | Supabase 접속 정보(`DATABASE_URL`) 공유. 저장소에 올리지 말고 개인 메시지로 전달 | B 3단계 전 (12-06) | 진행 (12-06): A가 개인 메시지로 전달 |
+| R-002 | 12-05 | B → A | `document_chunk` 테이블과 pgvector 확장 생성. 제안 스키마는 3.1 | 12-06 | 완료 (12-06): 이미 있음. 768차원·`text_hash`는 003으로 반영, 3.1 A 의견 참조 |
+| R-003 | 12-05 | B → A | B가 `collect/edgar.py`에 실적 보도자료 수집 임시 구현을 먼저 만든다. A가 정식 구현으로 교체 | 알림 | 완료 (12-06): A 정식 구현을 `feat/collect`로 올림. B 2.5단계는 `raw_document`·`document_section`을 읽으면 됨 |
 | R-004 | 12-05 | B → C | `guidance` 테이블 형식 합의(지표 이름 목록, 기간 표기). 제안은 3.2 | B 가이던스 추출 전 | 열림 |
 | R-005 | 12-05 | B → D | `/search`, `/ask` 응답 JSON 합의. 제안은 3.3 | B 6.5단계 전 | 열림 |
 | R-006 | 12-05 | Graham → 전원 | main을 받아 각자 파트 브랜치를 만들고, `.env.example`을 `.env`로 복사 | 즉시 | 열림 |
@@ -55,6 +58,14 @@ create table document_chunk (
 );
 create index on document_chunk using hnsw (embedding vector_cosine_ops);
 ```
+
+**A 의견 (12-06)**: 테이블은 이미 Supabase에 있고(001), 003에서 768차원과 `text_hash`를 반영했다. 다른 점은 세 가지다.
+
+- 유일 키는 `(document_id, chunk_index)`. 공시 하나에 문서가 여럿(보도자료, CFO 코멘터리 등)이라 `(accession, chunk_index)`는 겹친다.
+- `document_id`, `char_start`, `char_end`가 필수다. 원문 위치가 있어야 인용 확인과 화면 하이라이트를 할 수 있다.
+- `section` 값은 `outlook`·`quote`·`business`·`mdna`·`results`·`other`. A가 `document_section`에 구간을 넣으므로, 문단을 구간 안에서 나누면 section을 그대로 물려받는다.
+
+상세: `docs/table_definitions.md`.
 
 ### 3.2 guidance (B ↔ C) · 제안
 
@@ -91,6 +102,7 @@ POST /ask  { "question": "...", "ticker": "AAPL" }
 
 | 날짜 | 결정 | 결정자 | 근거·비고 |
 |---|---|---|---|
+| 12-06 | A 담당 송수원 확정. 문단 분할·임베딩은 B, A는 원문과 구간(`document_section`)까지 | 송수원 | CLAUDE.md 폴더 소유(청크는 `pipeline/`). R-008 |
 | 12-04 | 저장소 `kth6449-ops/project_callwatch`, 빈 저장소에서 시작, main은 PR로만 병합 | Graham | |
 | 12-05 | 프로젝트 골격 병합 (PR #1) | Graham | 폴더 구조, `.gitignore`, `.env.example`, 기획서 |
 | 12-05 | 규칙은 `CLAUDE.md`, 협업 사항은 `docs/COLLAB.md`로 분리 | Graham | |
@@ -100,6 +112,12 @@ POST /ask  { "question": "...", "ticker": "AAPL" }
 ## 6. 작업 재개 메모
 
 작업을 멈출 때 자기 파트의 "다시 시작할 곳"을 남긴다. 다시 시작할 때 이 절부터 읽는다.
+
+### A파트 (송수원) · 12-06
+
+- PR: `feat/collect`(A 코드), `docs/collab-a`(이 갱신). 병합 후 `cd backend && python -m app.core.migrate`로 003 적용
+- 적재 명령: `python -m app.collect.jobs --featured` / `--universe` / `--sp500`. 정기 수집은 `.github/workflows/collect.yml`(R-009 Secrets 필요)
+- 다음 작업: 10-K/10-Q MD&A 구간(`business`·`mdna`), 정기 수집 1회 확인, C 담당 확정 시 가이던스 적재와 판정 테이블 연결
 
 ### B파트 (Graham) · 12-06 중단
 
