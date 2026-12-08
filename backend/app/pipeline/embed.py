@@ -12,7 +12,7 @@ BATCH_SIZE = 50      # 결정 1
 MAX_RETRIES = 5     # 결정 2
 BASE_WAIT = 2       # 결정 2 (초)
 
-_client = genai.Client(api_key=env("GENAI_API_KEY"))
+_client = genai.Client(api_key=env("GEMINI_API_KEY"))
 
 def _embed_batch(batch: list[str], task: str) -> list[list[float]]:
     for attempt in range(MAX_RETRIES):
