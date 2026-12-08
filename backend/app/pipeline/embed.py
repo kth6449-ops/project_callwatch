@@ -8,7 +8,7 @@ from app.core.config import env       # #4 병합 전이면: import os 후 os.ge
 
 MODEL = "gemini-embedding-001"
 DIM = 768
-BATCH_SIZE = 50      # 결정 1
+BATCH_SIZE = 100      # 결정 1
 MAX_RETRIES = 5     # 결정 2
 BASE_WAIT = 2       # 결정 2 (초)
 
