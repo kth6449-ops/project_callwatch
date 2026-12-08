@@ -14,7 +14,7 @@
 | 파트 | 담당 | 브랜치 | 지금 하는 일 | 막힌 것 | 갱신 |
 |---|---|---|---|---|---|
 | A 데이터 수집·저장 | 송수원 | `feat/collect` | A 코드 PR #4(`feat/collect`): 스키마 001~003, 수집기, 종목 목록, 정기 수집, 기획서 07장 소스(10-K/10-Q 본문 구간, 8-K 7.01·8.01, 주가). Codex 리뷰 반영(12-06). Supabase에 주요 8종목 2년·S&P 500 경량 적재 | 정기 수집은 R-009 필요 | 12-06 |
-| B AI 추출·검색 | Graham | `feat/embedding` | DB 접속 확인(12-09). 2단계 `embed.py` → 3단계 `store.py`로 A가 만든 문단 18,462개에 임베딩 채우기 → `match_chunks` 검색 확인 | R-008 결정(B) | 12-09 |
+| B AI 추출·검색 | Graham | `feat/embedding` | 2·3·4단계 완료(12-09): 주요 8종목 문단 4,475개 임베딩, `search.py`로 검색 확인. 검색 필터 버그 발견(R-012) | R-012 수정 전에는 나머지 13,987개 임베딩 보류 | 12-09 |
 | C 판정·리스크 | 미정 | `feat/engine` | | | |
 | D 서비스·UI | 미정 | `feat/api`, `feat/web` | | | |
 
@@ -22,10 +22,11 @@
 
 | ID | 날짜 | 요청 → 받는 쪽 | 내용 | 필요 시점 | 상태 |
 |---|---|---|---|---|---|
-| R-011 | 12-06 | A → B | 검색 함수 소유: `match_chunks`·`hybrid_search`는 A가 002/003에 미리 만들어 둔 것. 검색 로직은 B 범위이므로 B가 고칠 때 새 마이그레이션으로 가져가면 됨. A는 벡터 열·인덱스·`document_section`까지만 책임 | B 4단계 전 | 열림. B 계획: 4단계는 `match_chunks`를 그대로 써서 확인하고, 고칠 일이 생기면 B가 새 마이그레이션으로 가져간다 |
+| R-012 | 12-09 | B → A (알림) | `match_chunks`·`hybrid_search`의 종목 필터 누락: HNSW가 전체에서 후보 40개(`ef_search`)를 먼저 뽑고 cik로 거르기 때문에 5개를 요청해도 적게 나온다(NVDA 한국어 질문 2개). 종목이 늘수록 0개가 된다. `hnsw.iterative_scan = strict_order`로 5개 확인. B가 마이그레이션 004로 두 함수에 설정을 붙인다. 적용 전 A에 공유 | 나머지 임베딩 전 | 진행 |
+| R-011 | 12-06 | A → B | 검색 함수 소유: `match_chunks`·`hybrid_search`는 A가 002/003에 미리 만들어 둔 것. 검색 로직은 B 범위이므로 B가 고칠 때 새 마이그레이션으로 가져가면 됨. A는 벡터 열·인덱스·`document_section`까지만 책임 | B 4단계 전 | 진행 (12-09): 4단계에서 `match_chunks`의 종목 필터 버그 발견. B가 마이그레이션 004로 가져가 고친다(R-012) |
 | R-010 | 12-06 | A → B·C | 실적 지표 이름: `actual.metric`은 `eps`(희석 EPS)로 저장 중. 3.2 제안의 `eps_diluted`와 하나로 맞추기. 나머지 이름은 3.2 예시와 같음 | B 가이던스 추출 전 | 열림. B 권고: 이미 저장 중인 `eps`로 통일하고 3.2를 고친다 |
-| R-009 | 12-06 | A → 저장소 관리자 | Actions Secrets 등록: `DATABASE_URL`(Supabase Session pooler), `SEC_USER_AGENT`. 정기 수집(`collect.yml`)에 필요 | 12-08 | 열림 |
-| R-008 | 12-06 | A → B | 문단 분할은 B 범위로 정리. A는 원문(`raw_document`)과 구간 위치(`document_section`)까지 넘긴다. 11-29에 A가 미리 만든 문단 18,462개(임베딩 없음)를 비울지, B 결과와 비교용으로 둘지 결정. B 1단계 실습용 실제 문서는 `raw_document`에서 바로 꺼내 쓸 수 있음(NVDA 8-K 등) | B 3단계 전 | B 검토 중 (12-09). B 권고: 기존 문단을 유지하고 먼저 임베딩. 기존 문단은 최대 899자로 900자 규칙에 맞음. B의 `chunk.py` 결과는 5단계 적중률로 비교. 결정: Graham |
+| R-009 | 12-06 | A → 저장소 관리자 | Actions Secrets 등록: `DATABASE_URL`(Supabase Session pooler), `SEC_USER_AGENT`. 정기 수집(`collect.yml`)에 필요 | 12-08 | 완료 (12-09): Graham이 `DATABASE_URL`, `SEC_USER_AGENT` 등록 |
+| R-008 | 12-06 | A → B | 문단 분할은 B 범위로 정리. A는 원문(`raw_document`)과 구간 위치(`document_section`)까지 넘긴다. 11-29에 A가 미리 만든 문단 18,462개(임베딩 없음)를 비울지, B 결과와 비교용으로 둘지 결정. B 1단계 실습용 실제 문서는 `raw_document`에서 바로 꺼내 쓸 수 있음(NVDA 8-K 등) | B 3단계 전 | 완료 (12-09): 기존 문단 유지하고 임베딩. 결정 기록 참고 |
 | R-001 | 12-05 | B → A | Supabase 접속 정보(`DATABASE_URL`) 공유. 저장소에 올리지 말고 개인 메시지로 전달 | B 3단계 전 (12-06) | 완료 (12-09): B가 `backend/scripts/check_db.py`로 접속 확인 (PostgreSQL 17.12, pgvector 0.8.2) |
 | R-002 | 12-05 | B → A | `document_chunk` 테이블과 pgvector 확장 생성. 제안 스키마는 3.1 | 12-06 | 완료 (12-09 B 확인): 테이블·768차원·`text_hash`·HNSW 인덱스가 003으로 반영됨. `text_hash` NOT NULL 전환은 R-008 결정 후 |
 | R-003 | 12-05 | B → A | B가 `collect/edgar.py`에 실적 보도자료 수집 임시 구현을 먼저 만든다. A가 정식 구현으로 교체 | 알림 | 완료 (12-06): A 정식 구현을 `feat/collect`로 올림. B 2.5단계는 `raw_document`·`document_section`을 읽으면 됨 |
@@ -113,6 +114,9 @@ POST /ask  { "question": "...", "ticker": "AAPL" }
 | 12-05 | 협업 보드 병합 (PR #2), 파트별 폴더(`core`, `db/migrations`, `eval`, `tests/*`, `.github/workflows`) 추가 | Graham | |
 | 12-09 | 임베딩은 Gemini `gemini-embedding-001` 768차원, 코사인 (Q-003) | Graham | A 마이그레이션 003으로 DB에 반영된 것을 B가 확인 |
 | 12-09 | B 2.5단계(EDGAR 임시 수집) 취소. B는 A의 `raw_document`·`document_section`·`document_chunk`를 읽는다 | Graham | R-003 |
+| 12-09 | A가 만든 기존 문단 18,462개를 유지하고 그대로 임베딩 (R-008) | Graham | 최대 899자로 900자 규칙에 맞음. B의 분할 방식은 5단계 적중률로 따로 비교 |
+| 12-09 | 임베딩 설정: 묶음 50개, 재시도 5회, 지수 백오프 2초부터, 끝까지 실패하면 멈춤. 주요 8종목 먼저 | Graham | 실측: 문단당 약 185토큰, 4,375개가 3분(재시도 없음). 한도가 넉넉해 묶음 100 검토 중 |
+| 12-09 | 검색은 A의 `match_chunks` 사용(4단계). 질문은 한국어도 가능 | Graham | NVDA 영어·한국어 질문 1·2위 동일, 유사도 0.716 / 0.708 |
 
 ## 6. 작업 재개 메모
 
@@ -124,45 +128,48 @@ POST /ask  { "question": "...", "ticker": "AAPL" }
 - 적재 명령: `python -m app.collect.jobs --featured` / `--universe` / `--sp500`. 정기 수집은 `.github/workflows/collect.yml`(R-009 Secrets 필요)
 - 다음 작업: 정기 수집 1회 확인(R-009 후), Codex 리뷰 남은 항목(출처 컬럼 일관성 제약, 기업별 대표 티커 1개 제약, 7.01 실적 판정을 공시 단위로) 검토, C 담당 확정 시 가이던스 적재와 판정 테이블 연결
 
-### B파트 (Graham) · 12-09
+### B파트 (Graham) · 12-09 (2)
 
 **환경**
 
 - 저장소: OneDrive의 `04. 금융 빅데이터 분석/project_callwatch`, 작업 브랜치 `feat/embedding`
 - 터미널에서 `cw`를 입력하면 프로젝트 폴더로 이동하고 가상환경이 켜진다.
-- `.env`: `GEMINI_API_KEY`, `DATABASE_URL`(Session pooler) 입력 완료. 점검: `python backend/scripts/check_gemini.py`, `python backend/scripts/check_db.py`
+- `.env`: `GEMINI_API_KEY`, `DATABASE_URL`, `SEC_USER_AGENT` 입력 완료. 점검: `python backend/scripts/check_gemini.py`, `python backend/scripts/check_db.py`
 - `DATABASE_URL`은 관리자 계정이라 모든 테이블을 바꿀 수 있다. B 코드는 `document_chunk`의 `embedding`, `embed_model`, `embedded_at`만 쓴다. 데모 후 송수원과 비밀번호를 바꾼다(채팅에 노출됨).
-
-**DB 현황 (12-09 조회)**
-
-- 문단 18,462개(A가 11-29 생성, 최대 899자), 임베딩 0개. 섹션: outlook 9,497 · quote 4,852 · results 3,402 · other 711
-- 인덱스: HNSW(코사인), `(document_id, chunk_index)` 유일, `tsv` GIN, 임베딩 대기 부분 인덱스
-- 검색 함수 `match_chunks(query_embedding, p_cik, match_count, p_sections, p_since)`, `hybrid_search` 준비됨
-- 진행 확인 뷰: `v_embedding_queue`(종목별 pending/embedded)
+- Supabase 대시보드: 초대 수락했으나 프로젝트가 보이지 않음. GitHub 로그인 계정의 이메일(Account preferences)로 재초대 요청 중. DB 작업은 `.env` 주소로 대시보드 없이 가능하다.
 
 **진행**
 
-| 단계 | 상태 |
-|---|---|
-| 0 Gemini 키 점검 | 완료 |
-| 1 청크 분할 | 보류. 실습용 `chunk.py`는 커밋 전, 본문이 비어 있다. 입력은 샘플 파일 대신 `raw_document`+`document_section` |
-| 2 임베딩 `embed.py` | **다음 작업** |
-| 2.5 EDGAR 수집 | 취소 (A가 구현) |
-| 3 저장 `store.py` | 2단계 다음. 기존 문단의 빈 `embedding`을 채운다(UPDATE) |
-| 4 검색 | 3단계 다음. 주요 8종목으로 `match_chunks` 확인 |
+| 단계 | 상태 | 파일 |
+|---|---|---|
+| 0 Gemini 키 점검 | 완료 | `scripts/check_gemini.py` |
+| 1 청크 분할 | 보류(R-008로 기존 문단 사용). 실습용 `chunk.py`는 커밋 전, 본문 비어 있음 | `pipeline/chunk.py` |
+| 2 임베딩 | 완료 | `pipeline/embed.py` |
+| 3 저장 | 완료. 주요 8종목(AMZN, CRM, HD, LLY, META, NVDA, PG, WMT) 4,475개, 모두 768차원·`gemini-embedding-001` | `pipeline/store.py` |
+| 4 검색 | 완료. 단 종목 필터 버그(R-012) 수정 필요 | `pipeline/search.py` |
+| 나머지 13,987개 임베딩 | R-012 수정 후 `python -m app.pipeline.store --all` | |
 
-**다시 시작할 곳: 2단계 `backend/app/pipeline/embed.py`**
+**4단계에서 확인한 것**
 
-- 만들 것: `embed_texts(texts, task="RETRIEVAL_DOCUMENT") -> list[list[float]]`. 한 요청에 최대 100개씩 묶어 보낸다.
-- 확인: 문단 3개를 넣으면 길이 768인 벡터 3개가 돌아온다.
+- 검색 결과 상위가 모두 `outlook` 섹션이고 실제 매출·EPS 전망 숫자를 담고 있다.
+- 최신순이 아니다: NVDA 1위는 2025-11 공시, 가장 최근 2026-08 공시는 3위. 6단계에서 날짜를 함께 쓰거나 `p_since`로 거른다.
+- 상위 5개의 유사도가 0.703~0.716에 몰려 순위가 불안정하다. 5단계 적중률로 측정한다.
+- WMT 전망은 표가 `| Adj. EPS | $2.75 to $2.85 |`처럼 글자로 풀려 있다. 6단계 답변 품질에 영향이 있으면 A 파서와 협의한다.
+- 768차원 벡터는 길이가 1이 아니다(0.57~0.59). 코사인 거리에서는 문제없지만 내적(`<#>`)으로 바꾸면 정규화가 필요하다.
+
+**다시 시작할 곳: R-012 검색 필터 수정**
+
+1. `search.py`에서 쿼리 전에 `conn.execute("set hnsw.iterative_scan = strict_order")`를 넣고, `python -m app.pipeline.search NVDA "다음 분기 매출 전망"`이 5개를 돌려주는지 확인한다.
+2. 마이그레이션 `backend/db/migrations/004_search_iterative_scan.sql`로 `match_chunks`·`hybrid_search`에 같은 설정을 붙인다. 적용 방법은 A의 `app/core/migrate.py`를 따른다. 적용 전 송수원에게 알린다.
+3. 나머지 13,987개 임베딩: `python -m app.pipeline.store --all`
+4. 5단계: 평가 질문 20개로 Hit@5, MRR 측정 (R-007 분담 여부 결정)
 
 **Graham이 결정할 것**
 
 | 무엇 | 선택지 | 언제 |
 |---|---|---|
-| R-008 기존 문단 18,462개 | 유지하고 임베딩(권고) / 비우고 B가 다시 분할 | 3단계 전 |
-| 한 요청에 묶을 개수 | 100(최대) / 더 작게 | 2단계 |
-| 요청 실패 시 재시도 | 몇 번, 몇 초 쉬고 | 2단계 |
-| 임베딩할 범위와 순서 | 주요 8종목 먼저(권고) / 전체 | 3단계 |
+| R-012 고치는 방법 | `search.py` 세션 설정만 / 마이그레이션 004로 함수 수정(권고) / 인덱스 없이 전수 비교 | 나머지 임베딩 전 |
+| 묶음 크기 | 50 유지 / 100으로 변경(작업 폴더에서 수정했고 커밋 전) | 다음 커밋 |
+| 최신 공시 우선 | `p_since` 날짜 필터 / 6단계에서 LLM이 날짜로 판단 | 6단계 전 |
 | R-010 지표 이름 | `eps`(권고) / `eps_diluted` | 가이던스 추출 전 |
-| PR #4·#5 병합, R-009 Secrets 등록 | 저장소 관리자 작업 | 오늘 |
+| R-007 평가 세트 분담 | 팀과 나눔 / 혼자 | 5단계 전 |
