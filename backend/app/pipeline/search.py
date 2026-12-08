@@ -17,6 +17,15 @@ def ticker_to_cik(conn, ticker: str) -> str | None:
     ).fetchone()
     return row[0] if row else None
 
+def service_info(ticker: str) -> tuple[str, str] | None:
+    """종목의 서비스 상태와 이유를 돌려준다. 종목이 없으면 None."""
+    with connect() as conn:
+        return conn.execute(
+            "select co.service_status, co.service_reason "
+            "from ticker t join company co on co.cik = t.cik "
+            "where t.ticker = %s",
+            (ticker.upper(),),
+        ).fetchone()
 
 def search(question: str, ticker: str, k: int = TOP_K, sections: list[str] | None = None) -> list[dict]:
     qvec = embed_texts([question], task="RETRIEVAL_QUERY")[0]          # 빈칸 B
@@ -36,9 +45,14 @@ def search(question: str, ticker: str, k: int = TOP_K, sections: list[str] | Non
         for r in rows
     ]
 
-
 if __name__ == "__main__":
     ticker, question = sys.argv[1], sys.argv[2]
-    for n, hit in enumerate(search(question, ticker), 1):
+    hits = search(question, ticker)
+    if not hits:
+        info = service_info(ticker)
+        status, reason = info if info else ("unknown", "종목 정보 없음")
+        print(f"{ticker}: 검색 결과가 없습니다. (서비스 상태: {status})")
+        print(f"    이유: {reason}")
+    for n, hit in enumerate(hits, 1):
         print(f"[{n}] {hit['similarity']:.3f}  {hit['section']:<8} {hit['accession']}")
         print(f"    {hit['text'][:200]}")
