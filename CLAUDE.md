@@ -74,13 +74,14 @@ project_callwatch/
 | C | `app/engine/` | `align.py`(회계 달력), `verdict.py`(이행 판정), `progress.py`(진행률), `revision.py`(수정 이력), `scoring.py`(신뢰도), `risk.py`(리스크 등급) |
 | D | `app/api/` | `main.py`(앱), `routes/`(report, portfolio, search, risk, ask), `schemas.py`(응답 모양) |
 
-다른 파트 폴더에 먼저 파일을 만들어야 할 때(예: B의 `collect/edgar.py` 임시 구현)는 `docs/COLLAB.md`에 적고, 소유 파트가 나중에 교체할 수 있게 함수 모양을 단순하게 둔다.
+다른 파트 폴더에 먼저 파일을 만들어야 할 때는 `docs/COLLAB.md`에 적고, 소유 파트가 나중에 교체할 수 있게 함수 모양을 단순하게 둔다.
 
 ## 개발 환경
 
 - 가상환경: `source ~/.venvs/callwatch/bin/activate` (Mac, Python 3.15). 저장소가 OneDrive 안에 있어 가상환경은 OneDrive 밖에 둔다. VS Code 인터프리터도 같은 경로로 지정한다.
 - 의존성: `pip install -r backend/requirements.txt`
-- 비밀값: `cp .env.example .env` 후 값을 채운다.
+- 비밀값: `cp .env.example .env` 후 값을 채운다. `DATABASE_URL`은 Supabase Session pooler 주소(5432)다.
+- 점검: `python backend/scripts/check_gemini.py`(Gemini 키), `python backend/scripts/check_db.py`(DB 접속, pgvector, 테이블. 읽기 전용)
 - 모듈 실행: `backend/` 폴더에서 `python -m app.pipeline.chunk`처럼 실행한다. 그래야 `from app.core.config import ...` 같은 import가 동작한다.
 
 ## 스택
@@ -114,16 +115,17 @@ SEC 요청은 연락처가 담긴 User-Agent 헤더(`.env`의 `SEC_USER_AGENT`)�
 | 순서 | 만들 것 | 확인할 결과 |
 |---|---|---|
 | 0 | Gemini 키 점검 (`scripts/check_gemini.py`) | 차원 768, 유사도 비교 |
-| 1 | 청크 분할 (`pipeline/chunk.py`) | 청크 개수와 내용 출력 |
+| 1 | 청크 분할 (`pipeline/chunk.py`). 입력은 A의 `raw_document`+`document_section` | 청크 개수와 내용 출력 |
 | 2 | 임베딩 (`pipeline/embed.py`) | 벡터가 돌아옴 |
-| 2.5 | EDGAR 실적 보도자료 받기 (`collect/edgar.py`, A 영역 임시 구현) | 티커로 Ex-99.1 텍스트 확보 |
-| 3 | DB 저장 (`pipeline/store.py`) | DB에서 행 조회, 중복 없음 |
+| 3 | DB 저장 (`pipeline/store.py`). `document_chunk`의 빈 `embedding`을 채운다 | `v_embedding_queue`에서 embedded 증가 |
 | 3.5 | 적재 실행기 (`pipeline/run.py`) | 명령 한 줄로 종목 적재 |
-| 4 | 유사도 검색 (`pipeline/search.py`) | 질문에 맞는 문단 5개 |
+| 4 | 유사도 검색 (`pipeline/search.py`, A가 만든 `match_chunks` 활용) | 질문에 맞는 문단 5개 |
 | 5 | 적중률 측정 (`pipeline/eval.py`, `eval/`) | Hit@5, MRR |
 | 6 | RAG 답변 (`pipeline/rag.py`) | 근거 번호가 붙은 답변 |
 | 6.5 | 검색·질의응답 API (`api/routes/`, D와 협의) | Swagger에서 호출 성공 |
 | 7 | 한국어 서술 요약, LLM 비교 | 모델별 비교표 |
+
+임베딩 규칙: 모델 `gemini-embedding-001`, 768차원. 문서는 `RETRIEVAL_DOCUMENT`, 질문은 `RETRIEVAL_QUERY`. 저장할 때 `embed_model`과 `embedded_at`을 함께 채운다. DB는 차원만 검사하고 모델은 검사하지 않으므로 한 열에 다른 모델의 벡터를 섞지 않는다. B 코드가 쓰는 열은 `document_chunk`의 `embedding`, `embed_model`, `embedded_at`뿐이다.
 
 1단계 조건: 조각은 약 900자 이내. 문단 경계에서 나눈다. 한 문단이 900자를 넘으면 자르되 앞 조각의 끝 150자가 다음 조각 앞에 겹치게 한다.
 
