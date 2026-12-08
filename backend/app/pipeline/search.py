@@ -22,6 +22,7 @@ def search(question: str, ticker: str, k: int = TOP_K, sections: list[str] | Non
     qvec = embed_texts([question], task="RETRIEVAL_QUERY")[0]          # 빈칸 B
     with connect() as conn:
         register_vector(conn)
+        conn.execute("set hnsw.iterative_scan = strict_order")   # 종목 필터 누락 방지 (R-012)
         cik = ticker_to_cik(conn, ticker)
         if cik is None:
             raise ValueError(f"{ticker}: 종목을 찾을 수 없습니다")
