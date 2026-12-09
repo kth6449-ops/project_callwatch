@@ -101,7 +101,10 @@ class SecClient:
                     return None
                 if e.code in (403, 429, 500, 502, 503, 504):  # 403 = SEC rate block, 5xx = SEC busy; back off
                     try:
-                        body = e.read()[:2000].decode("utf-8", "replace")
+                        raw = e.read()
+                        if raw[:2] == b"\x1f\x8b":            # 요청에 gzip을 허용해서 오류 본문도 압축돼 온다
+                            raw = gzip.decompress(raw)
+                        body = raw[:4000].decode("utf-8", "replace").replace("\x00", "")
                     except Exception:
                         body = ""
                     body = " ".join(re.sub(r"<[^>]+>", " ", body).split())[:240]
