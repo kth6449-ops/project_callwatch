@@ -14,7 +14,7 @@
 | 파트 | 담당 | 브랜치 | 지금 하는 일 | 막힌 것 | 갱신 |
 |---|---|---|---|---|---|
 | A 데이터 수집·저장 | 송수원 | `feat/collect` | A 코드 PR #4(`feat/collect`): 스키마 001~003, 수집기, 종목 목록, 정기 수집, 기획서 07장 소스(10-K/10-Q 본문 구간, 8-K 7.01·8.01, 주가). Codex 리뷰 반영(12-06). Supabase에 주요 8종목 2년·S&P 500 경량 적재 | 정기 수집은 R-009 필요 | 12-06 |
-| B AI 추출·검색 | Graham | `feat/embedding` | 2·3·4단계 완료(12-09): 문단 18,462개 전부 임베딩(415개 종목), `search.py` 검색·결과 없음 안내. 검색 필터 버그(R-012)는 `search.py`에서 해결, DB 함수는 마이그레이션 004로 12-10 적용 예정 | 004 적용 전에는 DB 함수(`match_chunks`)를 직접 부르면 결과 0개 | 12-09 |
+| B AI 추출·검색 | Graham | `feat/embedding` | 2·3·4단계 완료: 문단 18,462개 전부 임베딩(415개 종목), `search.py` 검색·결과 없음 안내. 검색 필터 버그(R-012)는 마이그레이션 004로 DB 함수까지 해결(12-10) | 다음: B 코드 PR, 5단계 적중률 | 12-10 |
 | C 판정·리스크 | 미정 | `feat/engine` | | | |
 | D 서비스·UI | 미정 | `feat/api`, `feat/web` | | | |
 
@@ -22,16 +22,18 @@
 
 | ID | 날짜 | 요청 → 받는 쪽 | 내용 | 필요 시점 | 상태 |
 |---|---|---|---|---|---|
+| R-020 | 12-10 | B → A | 마이그레이션 번호: 004는 B가 사용(`004_search_iterative_scan.sql`, 적용 완료). A의 다음 마이그레이션은 005부터. 같은 번호를 두 파일이 쓰면 `migrate`가 멈춘다 | 다음 마이그레이션 전 | 열림 |
+| R-019 | 12-10 | B → A (긴급) | **정기 수집 후 주요 종목이 `limited`로 강등됨.** SEC 403 해결 뒤 main 수집(run 48326134164, 12-09 14:37 UTC)에서 주요 8종목 모두 `grade=N`, `changed=16~25`, `sections=0`. `jobs.py` `_store_document`는 저장된 원문과 sha256이 다르면(`changed`) 덮어쓰지 않고 `None`을 돌려준다. 그러면 `grades`가 비어 `res.grade = "N"`이 되고, 끝에서 `company`를 `guidance_grade='N'`, `service_status='limited'`로 덮어쓴다. 확인: NVDA·AMZN·WMT·PG 모두 `limited`, 사유 "숫자 가이던스 없음". 문단·임베딩(18,462개)은 그대로다. 제안: ① `changed`일 때도 새 원문으로 `detect()`한 결과를 돌려주거나 기존 `raw_document.guidance_grade`를 쓰기 ② 등급을 하나도 얻지 못하면 기존 등급 유지(`earnings_missing`과 같게) ③ 원문 sha가 왜 바뀌었는지 확인(SEC 응답 압축·헤더 차이 등) ④ 고친 뒤 featured 재실행으로 상태 복구 | 다음 정기 수집(12-10 목 07:17 KST) 전. 못 고치면 schedule 잠시 끄기 | 열림 |
 | R-018 | 12-09 | B → A | `text_hash`는 아직 비어 있다(B는 `embedding`·`embed_model`·`embedded_at`만 채움). R-002의 NOT NULL 전환 전에 기존 행 값을 누가 채울지 정하기. B 제안: A가 마이그레이션에서 `md5(text)`로 일괄 채움 | NOT NULL 전환 전 | 열림 |
 | R-017 | 12-09 | B → A | DB 비밀번호 교체: `DATABASE_URL`(관리자 계정)이 채팅에 노출됨. 데모 후 교체하고 GitHub Actions Secret `DATABASE_URL`도 함께 갱신. 새 주소는 개인 메시지로 | 데모 후 | 열림 |
-| R-016 | 12-09 | B → A | Supabase 대시보드 재초대: 초대 수락 후에도 Graham 대시보드(GitHub 로그인)에 프로젝트가 보이지 않음. Team 화면에서 상태(멤버/Pending)와 초대 이메일 확인 후, Graham의 Account preferences 이메일로 재초대. 역할 Developer | 12-10 | 열림 |
+| R-016 | 12-09 | B → A | Supabase 대시보드 재초대: 초대 수락 후에도 Graham 대시보드(GitHub 로그인)에 프로젝트가 보이지 않음. Team 화면에서 상태(멤버/Pending)와 초대 이메일 확인 후, Graham의 Account preferences 이메일로 재초대. 역할 Developer | 12-10 | 완료 (12-10): 송수원 확인, Graham 대시보드에서 프로젝트 열림 |
 | R-015 | 12-09 | B → A | 새 공시의 문단 생성 경로: A 정기 수집(`jobs.py`)은 `raw_document`·`document_section`만 만들고 `document_chunk`는 만들지 않는다. 새 공시는 B가 문단을 나누고(1단계, 미완성) 임베딩(`store.py`)해야 검색된다. 확인할 것: ① A가 11-29에 문단을 만든 코드가 남아 있는지(있으면 B가 이어받기) ② 정기 수집 뒤 B 단계(문단 생성 → `python -m app.pipeline.store --all`)를 `collect.yml`에 붙일지. 붙이면 Actions Secret `GEMINI_API_KEY` 필요 | 다음 정기 수집(월 07:17) 전 | 열림 |
 | R-014 | 12-09 | B → A | 검색 함수 재생성 주의: 004는 함수에 설정만 붙인다. 이후 마이그레이션에서 `match_chunks`·`hybrid_search`를 `CREATE OR REPLACE`로 다시 만들면 설정이 사라진다. 다시 만들 일이 있으면 B와 먼저 협의하거나 함수 정의에 `SET hnsw.iterative_scan = 'strict_order'`를 포함 | 상시 | 열림 |
 | R-013 | 12-09 | B → A | 구간 분류 오류: `section = 'outlook'`에 전망이 아닌 문단이 섞임. 예) MAR 0001048286-26-000005 면책 문구(forward-looking statements), KKR 분기 보도자료의 "전년 대비 N% 증가" 과거 실적. B가 `outlook`만 골라 검색해도 잡음이 들어온다. 면책 문구는 `other`, 과거 실적은 `results`로 | B 5·6단계 전 | 열림 |
-| R-012 | 12-09 | B → A (알림) | `match_chunks`·`hybrid_search`의 종목 필터 누락: HNSW가 전체에서 후보 40개(`ef_search`)를 먼저 뽑고 cik로 거르기 때문에 5개를 요청해도 적게 나온다(NVDA 한국어 질문 2개). 종목이 늘수록 0개가 된다. `hnsw.iterative_scan = strict_order`로 5개 확인. B가 마이그레이션 004로 두 함수에 설정을 붙인다. 적용 전 A에 공유 | 12-10 | 진행 (12-09): 전체 임베딩 후 DB 함수가 NVDA 질문에 **0개**를 돌려주는 것 확인. B `search.py`는 세션 설정으로 해결(5개). 004(`ALTER FUNCTION ... SET hnsw.iterative_scan = 'strict_order'`)를 트랜잭션에서 시험해 5개 확인 후 롤백. 12-10 A에 알리고 적용 |
-| R-011 | 12-06 | A → B | 검색 함수 소유: `match_chunks`·`hybrid_search`는 A가 002/003에 미리 만들어 둔 것. 검색 로직은 B 범위이므로 B가 고칠 때 새 마이그레이션으로 가져가면 됨. A는 벡터 열·인덱스·`document_section`까지만 책임 | B 4단계 전 | 진행 (12-09): 4단계에서 `match_chunks`의 종목 필터 버그 발견. B가 마이그레이션 004로 가져가 고친다(R-012) |
+| R-012 | 12-09 | B → A (알림) | `match_chunks`·`hybrid_search`의 종목 필터 누락: HNSW가 전체에서 후보 40개(`ef_search`)를 먼저 뽑고 cik로 거르기 때문에 5개를 요청해도 적게 나온다(NVDA 한국어 질문 2개). 종목이 늘수록 0개가 된다. `hnsw.iterative_scan = strict_order`로 5개 확인. B가 마이그레이션 004로 두 함수에 설정을 붙인다. 적용 전 A에 공유 | 12-10 | 완료 (12-10): 마이그레이션 004 적용(`3cc080e`). 두 함수 `proconfig`에 `hnsw.iterative_scan=strict_order` 확인, NVDA 질문 5개. Supabase `postgres`는 superuser가 아니어서 pgvector를 먼저 불러야(`SELECT '[1,2,3]'::vector`) `ALTER FUNCTION ... SET`이 허용됨 |
+| R-011 | 12-06 | A → B | 검색 함수 소유: `match_chunks`·`hybrid_search`는 A가 002/003에 미리 만들어 둔 것. 검색 로직은 B 범위이므로 B가 고칠 때 새 마이그레이션으로 가져가면 됨. A는 벡터 열·인덱스·`document_section`까지만 책임 | B 4단계 전 | 진행 (12-09): 4단계에서 `match_chunks`의 종목 필터 버그 발견. B가 마이그레이션 004로 가져가 고친다(R-012). 완료 (12-10) |
 | R-010 | 12-06 | A → B·C | 실적 지표 이름: `actual.metric`은 `eps`(희석 EPS)로 저장 중. 3.2 제안의 `eps_diluted`와 하나로 맞추기. 나머지 이름은 3.2 예시와 같음 | B 가이던스 추출 전 | 열림. B 권고: 이미 저장 중인 `eps`로 통일하고 3.2를 고친다 |
-| R-009 | 12-06 | A → 저장소 관리자 | Actions Secrets 등록: `DATABASE_URL`(Supabase Session pooler), `SEC_USER_AGENT`. 정기 수집(`collect.yml`)에 필요 | 12-08 | 완료 (12-09): Graham이 `DATABASE_URL`, `SEC_USER_AGENT` 등록 |
+| R-009 | 12-06 | A → 저장소 관리자 | Actions Secrets 등록: `DATABASE_URL`(Supabase Session pooler), `SEC_USER_AGENT`. 정기 수집(`collect.yml`)에 필요 | 12-08 | 완료 (12-09): Graham이 `DATABASE_URL`, `SEC_USER_AGENT` 등록. 12-10: SEC가 403("Undeclared Automated Tool")으로 거절 → 송수원 요청으로 `SEC_USER_AGENT`를 A 담당자 연락처 값으로 갱신(12-09 14:36 UTC). main 수집 재실행 성공. 단, 결과 등급 문제는 R-019 |
 | R-008 | 12-06 | A → B | 문단 분할은 B 범위로 정리. A는 원문(`raw_document`)과 구간 위치(`document_section`)까지 넘긴다. 11-29에 A가 미리 만든 문단 18,462개(임베딩 없음)를 비울지, B 결과와 비교용으로 둘지 결정. B 1단계 실습용 실제 문서는 `raw_document`에서 바로 꺼내 쓸 수 있음(NVDA 8-K 등) | B 3단계 전 | 완료 (12-09): 기존 문단 유지하고 임베딩. 결정 기록 참고 |
 | R-001 | 12-05 | B → A | Supabase 접속 정보(`DATABASE_URL`) 공유. 저장소에 올리지 말고 개인 메시지로 전달 | B 3단계 전 (12-06) | 완료 (12-09): B가 `backend/scripts/check_db.py`로 접속 확인 (PostgreSQL 17.12, pgvector 0.8.2) |
 | R-002 | 12-05 | B → A | `document_chunk` 테이블과 pgvector 확장 생성. 제안 스키마는 3.1 | 12-06 | 완료 (12-09 B 확인): 테이블·768차원·`text_hash`·HNSW 인덱스가 003으로 반영됨. `text_hash` NOT NULL 전환은 R-008 결정 후 |
@@ -138,6 +140,8 @@ POST /ask  { "question": "...", "ticker": "AAPL" }
 | 12-09 | 나머지 13,987개 임베딩, 전체 18,462개 완료 | Graham | 415개 종목. AAPL처럼 `limited` 종목은 문단이 없다 |
 | 12-09 | 검색 필터 버그(R-012)는 `search.py` 세션 설정 + 마이그레이션 004 둘 다 적용. 004 적용 뒤에도 `search.py`의 설정 줄은 남긴다 | Graham | 함수가 다시 만들어져 설정이 사라져도 B 검색은 정확하도록(R-014) |
 | 12-09 | 검색 결과가 없으면 `company.service_status`·`service_reason`을 안내 | Graham | A가 상태별 이유 문구를 이미 저장해 둠 |
+| 12-10 | Actions Secret `SEC_USER_AGENT`를 A 담당자 연락처 값으로 변경 | Graham (송수원 요청) | SEC 403 해결. 값은 Secret에만 두고 저장소 파일에는 적지 않는다 |
+| 12-10 | 마이그레이션 004 적용. 파일 첫 줄에서 pgvector를 불러온 뒤 함수 설정 | Graham | 공용 DB 권한(superuser 아님) 때문. R-012 |
 
 ## 6. 작업 재개 메모
 
@@ -149,7 +153,7 @@ POST /ask  { "question": "...", "ticker": "AAPL" }
 - 적재 명령: `python -m app.collect.jobs --featured` / `--universe` / `--sp500`. 정기 수집은 `.github/workflows/collect.yml`(R-009 Secrets 필요)
 - 다음 작업: 정기 수집 1회 확인(R-009 후), Codex 리뷰 남은 항목(출처 컬럼 일관성 제약, 기업별 대표 티커 1개 제약, 7.01 실적 판정을 공시 단위로) 검토, C 담당 확정 시 가이던스 적재와 판정 테이블 연결
 
-### B파트 (Graham) · 12-09 마감
+### B파트 (Graham) · 12-10
 
 **환경**
 
@@ -157,7 +161,7 @@ POST /ask  { "question": "...", "ticker": "AAPL" }
 - 터미널에서 `cw`를 입력하면 프로젝트 폴더로 이동하고 가상환경이 켜진다. `python -m app...` 명령은 `backend/`에서 실행한다.
 - `.env`: `GEMINI_API_KEY`, `DATABASE_URL`, `SEC_USER_AGENT` 입력 완료. 점검: `python backend/scripts/check_gemini.py`, `python backend/scripts/check_db.py`
 - `DATABASE_URL`은 관리자 계정이다. B 코드는 `document_chunk`의 `embedding`, `embed_model`, `embedded_at`만 쓴다. 비밀번호 교체는 R-017.
-- Supabase 대시보드는 아직 안 열림(R-016). DB 작업은 `.env` 주소로 대시보드 없이 가능하다.
+- Supabase 대시보드 열림(12-10, R-016 완료).
 
 **12-09 작업 이력**
 
@@ -181,18 +185,23 @@ POST /ask  { "question": "...", "ticker": "AAPL" }
 - 상위 5개 유사도가 0.70~0.75에 몰려 순위가 불안정하다.
 - 768차원 벡터는 길이가 1이 아니다(0.57~0.59). 코사인 거리에서는 문제없다.
 
-**다시 시작할 곳 (12-10): 마이그레이션 004**
+**12-10 작업 이력**
 
-1. `backend/db/migrations/004_search_iterative_scan.sql` 작성 (내용은 12-09 대화의 안내 참고: `ALTER FUNCTION match_chunks(vector, text, int, text[], date) SET hnsw.iterative_scan = 'strict_order';`, `hybrid_search(text, vector, text, int, text[], int, int)`도 같게)
-2. `cd backend && python -m app.core.migrate --status` → 004가 미적용인지 확인
-3. 송수원에게 적용 알림 (R-012)
-4. `python -m app.core.migrate` → `pg_proc.proconfig`에 `hnsw.iterative_scan=strict_order` 확인 → `python -m app.pipeline.search NVDA "다음 분기 매출 전망"` 5개 확인
-5. 커밋·push. 적용한 파일은 다시 고치지 않는다(sha256 검사)
+| 순서 | 한 일 | 결과 | 커밋 |
+|---|---|---|---|
+| 1 | Actions Secret `SEC_USER_AGENT` 갱신 (송수원 요청) | main 수집 성공, SEC 403 해결. 대신 주요 종목 강등 발견(R-019) | - |
+| 2 | 마이그레이션 004 작성·적용 | 첫 시도는 권한 오류(`permission denied to set parameter`), pgvector 먼저 불러 해결. 두 함수 설정 확인, NVDA 5개 | `3cc080e` |
+
+참고: `search.py` 실행 순서는 `python -m app.pipeline.search 종목 "질문"`. 출력은 문단 앞 200자만 보여 준다(데이터는 전체).
+
+**다시 시작할 곳: B 코드 PR → 5단계 적중률**
+
+1. R-019 답 확인 (주요 종목 상태 복구 여부). B 검색에는 영향 없음. 결과가 없을 때 안내 문구만 틀릴 수 있다
+2. B 코드 PR: `feat/embedding` → main (커밋 8개). 004 파일이 A 폴더라 송수원을 리뷰어로 지정
+3. 5단계: 질문 20개 + 정답 문단 ID로 Hit@5·MRR. R-007 분담 결정
 
 **그다음**
 
-- B 코드 PR: `feat/embedding` → main (커밋 7개, D파트가 `search.py`를 쓰려면 필요)
-- 5단계 적중률: 질문 20개 + 정답 문단. R-007 분담 결정
 - 새 공시 처리(R-015): A 답을 받고 1단계 `chunk.py`를 `document_section` 기준으로 완성할지 결정
 
 **Graham이 결정할 것**
