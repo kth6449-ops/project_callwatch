@@ -12,6 +12,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -81,6 +82,7 @@ class SecClient:
         return json.loads(data) if data else None
 
     def _download(self, url: str) -> bytes | None:
+        last = ""                                   # SEC가 마지막으로 돌려준 상태와 본문 앞부분 (원인 진단용)
         for attempt in range(4):
             wait = MIN_INTERVAL - (time.time() - self._last)
             if wait > 0:
@@ -98,6 +100,12 @@ class SecClient:
                 if e.code == 404:
                     return None
                 if e.code in (403, 429, 500, 502, 503, 504):  # 403 = SEC rate block, 5xx = SEC busy; back off
+                    try:
+                        body = e.read()[:2000].decode("utf-8", "replace")
+                    except Exception:
+                        body = ""
+                    body = " ".join(re.sub(r"<[^>]+>", " ", body).split())[:240]
+                    last = f"HTTP {e.code}: {body}" if body else f"HTTP {e.code}"
                     time.sleep(2 ** attempt * 2)
                     continue
                 self.stats["errors"] += 1
@@ -108,7 +116,7 @@ class SecClient:
                     raise SecError(f"SEC unreachable: {e}") from e
                 time.sleep(2 ** attempt)
         self.stats["errors"] += 1
-        raise SecError(f"SEC kept refusing: {url}")
+        raise SecError(f"SEC kept refusing ({last or 'no response'}): {url}")
 
     # ------------------------------------------------------------ endpoints
     @staticmethod
