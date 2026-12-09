@@ -34,7 +34,7 @@ jobs:
         working-directory: backend
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      SEC_USER_AGENT: CallWatch KAIST suwon.song@kaist.ac.kr   # 진단용: Secret 대신 Mac과 같은 값
       SEC_CACHE_DIR: ${{ github.workspace }}/data/sec_cache
     steps:
       - uses: actions/checkout@v4
