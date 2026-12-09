@@ -26,7 +26,8 @@ def database_url() -> str:
 
 
 def sec_user_agent() -> str:
-    return env("SEC_USER_AGENT")
+    # Secrets에 따옴표·앞뒤 공백·줄바꿈이 섞여 들어가는 경우가 있어 정리한다
+    return " ".join((env("SEC_USER_AGENT") or "").strip().strip("\"'").split())
 
 
 def sec_cache_dir() -> Path:
