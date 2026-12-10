@@ -1,4 +1,4 @@
-"""전체 워크플로우 시나리오 테스트 10개 (수집 → 저장 → 임베딩·검색 → RAG → 판정·리스크 → 배포 API).
+"""전체 워크플로우 시나리오 테스트 11개 (수집 → 저장 → 임베딩·검색 → RAG → 판정·리스크 → 배포 API).
 
 배포된 API 주소는 저장소에 적지 않는다(공개 저장소). 환경변수로 넘긴다.
 
@@ -225,6 +225,87 @@ def s10_verdict_chain():
     }
 
 
+# S11: 서비스의 핵심 질문 "가이던스대로 실적이 나왔는가"
+VERIFY_PROMPT = ("{name}의 {period} {metric} 가이던스와 실제 {metric}을 비교해서, "
+                 "가이던스를 상회·부합·하회 중 어디에 해당하는지 가이던스 값과 실제 값을 들어 알려주세요.")
+VERIFY_CASES = [  # (종목, 회사 이름, 기간 표기, 질문용 기간, 지표, 가이던스 숫자, 실적 숫자)
+    ("NVDA", "엔비디아", "FY2027Q3", "2027 회계연도 3분기", "매출", ["108.0"], ["115.8"]),
+    ("AMZN", "아마존", "FY2026Q3", "2026년 3분기", "순매출", ["197", "202"], ["201.9", "202.0"]),
+    ("CRM", "세일즈포스", "FY2027Q3", "2027 회계연도 3분기", "매출", ["11.42", "11.5"], ["11.63", "11.6"]),
+]
+JUDGE_WORDS = {"above": ["상회", "웃돌", "초과"], "within": ["부합", "범위 내", "범위 안", "범위 이내", "범위에 해당"],
+               "below": ["하회", "밑돌", "미달"]}
+
+
+def _judged_word(answer: str) -> str | None:
+    """답변이 내린 판정. 여러 단어가 나오면 '상회·부합·하회' 판단 문장에 쓰인 첫 단어를 따른다."""
+    hits = sorted((answer.find(w), k) for k, ws in JUDGE_WORDS.items() for w in ws if w in answer)
+    return hits[0][1] if hits else None
+
+
+def _recompute(lo, hi, pt, act):
+    """판정 규칙 v1 (금액 가이던스): 범위면 범위 안이 부합, 한 값이면 ±10% 안이 부합."""
+    if lo is None and hi is None:
+        return "within" if abs(act / pt - 1) <= 0.10 else ("above" if act > pt else "below")
+    lo, hi = (lo if lo is not None else pt), (hi if hi is not None else pt)
+    return "within" if lo <= act <= hi else ("above" if act > hi else "below")
+
+
+def s11_guidance_vs_actual():
+    with connect() as c:
+        judged = c.execute(
+            """select t.ticker, g.id, g.metric, g.period_label, g.unit, g.value_low, g.value_high, g.value_point,
+                      v.status, v.surprise_pct, a.value
+               from guidance g join verdict v on v.guidance_id = g.id and v.is_current
+               join ticker t on t.cik = g.cik left join actual a on a.id = v.actual_id
+               where v.status in ('above', 'within', 'below')""").fetchall()
+        judged = [r for i, r in enumerate(judged) if r[1] not in {x[1] for x in judged[:i]}]
+        amount = [r for r in judged if r[4] in ("USD", "USD/share") and r[10] is not None]
+        mismatch = [r for r in amount if _recompute(*(float(x) if x is not None else None for x in r[5:8]), float(r[10])) != r[8]]
+        cases = []
+        for tk, name, per, per_ko, metric_ko, g_nums, a_nums in VERIFY_CASES:
+            row = c.execute(
+                """select g.value_low, g.value_high, g.value_point, v.status, v.surprise_pct, a.value, g.announced_at, a.filed_at
+                   from guidance g join verdict v on v.guidance_id = g.id and v.is_current
+                   join ticker t on t.cik = g.cik join actual a on a.id = v.actual_id
+                   where t.ticker = %s and g.metric = 'revenue' and g.period_label = %s and g.unit = 'USD'
+                   order by g.announced_at desc limit 1""", (tk, per)).fetchone()
+            cases.append((tk, name, per, per_ko, metric_ko, g_nums, a_nums, row))
+
+    checks = [check("엔진 판정 = 독립 재계산 (금액 가이던스)", amount and not mismatch,
+                    f"{len(amount) - len(mismatch)}/{len(amount)} 일치" + (f", 불일치 {[(m[0], m[3], m[2]) for m in mismatch]}" if mismatch else "")),
+              check("판정된 가이던스 중 금액 기준 비율 50% 이상", len(amount) >= len(judged) / 2,
+                    f"금액 {len(amount)} / 판정 {len(judged)} (성장률 % {len(judged) - len(amount)}건은 전년 실적이 필요해 재계산 제외)")]
+    verify, answers, secs = [], {}, []
+    for tk, name, per, per_ko, metric_ko, g_nums, a_nums, row in cases:
+        q = VERIFY_PROMPT.format(name=name, period=per_ko, metric=metric_ko)
+        code, body, sec = ask(q, tk)
+        secs.append(sec)
+        a = body.get("answer", "") if isinstance(body, dict) else ""
+        engine = row[3] if row else None
+        rag = _judged_word(a)
+        has_nums = any(n in a for n in g_nums) and any(n in a for n in a_nums)
+        checks.append(check(f"{tk} {per}: 답변에 가이던스 값과 실제 값", has_nums, f"가이던스 {g_nums} · 실적 {a_nums}"))
+        checks.append(check(f"{tk} {per}: 답변 판정 = 엔진 판정", engine and rag == engine, f"엔진 {engine} · 답변 {rag}"))
+        answers[tk] = a
+        verify.append({"ticker": tk, "period": per, "question": q,
+                       "guidance": (f"{float(row[0]) / 1e9:.2f}~{float(row[1]) / 1e9:.2f}B" if row and row[0] is not None else None),
+                       "actual": (f"{float(row[5]) / 1e9:.2f}B" if row else None),
+                       "engine": engine, "surprise_pct": str(row[4]) if row else None, "rag": rag,
+                       "guidance_date": str(row[6]) if row else None, "actual_date": str(row[7]) if row else None,
+                       "answer": a, "seconds": sec})
+    return {
+        "checks": checks, "seconds": round(sum(secs) / len(secs), 2) if secs else None,
+        "request": "DB verdict 재계산 + POST /ask × 3: " + VERIFY_PROMPT.format(name="{회사}", period="{기간}", metric="{지표}"),
+        "response": json.dumps({"recompute": {"amount_judged": len(amount), "mismatch": len(mismatch),
+                                              "growth_excluded": len(judged) - len(amount)},
+                                "cases": [{k: v for k, v in x.items() if k != "answer"} for x in verify]},
+                               ensure_ascii=False, indent=1),
+        "answer": answers.get("NVDA", ""), "verify": verify,
+        "note": "핵심: 가이던스 목표치와 이후 실적이 일치하는지 (엔진 판정과 질의응답이 같은 결론인지)",
+    }
+
+
 SCENARIOS = [
     ("S01", "배포 상태", "운영", s01_deploy),
     ("S02", "수집·저장·임베딩 범위", "A·B 데이터", s02_data_scope),
@@ -236,6 +317,7 @@ SCENARIOS = [
     ("S08", "영어 질문 · 경영진 발언", "B RAG", s08_ask_quote_en),
     ("S09", "공시에 없는 질문", "B RAG", s09_ask_unanswerable),
     ("S10", "가이던스 → 판정 → 근거 → 리스크", "C·B", s10_verdict_chain),
+    ("S11", "가이던스 대비 실적 확인", "C·B 핵심", s11_guidance_vs_actual),
 ]
 
 
