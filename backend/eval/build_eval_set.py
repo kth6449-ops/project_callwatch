@@ -6,6 +6,7 @@
 같은 공시에 보도자료와 발표자료가 함께 있어 같은 문장이 두 문단에 나오는 경우가 많다.
 
 A가 문단을 다시 나누면 ID가 바뀌므로, 그때는 이 스크립트를 다시 실행한다.
+12-10: 10-Q 문단을 넣은 뒤 같은 답을 담은 10-Q를 q06·q17 정답에 추가했다.
 
     cd backend
     python -m eval.build_eval_set          # eval/eval_set.jsonl 생성
@@ -31,7 +32,8 @@ QUESTIONS = [
     ("q05", "AMZN", "ko", "guidance", "아마존의 2026년 4분기 순매출 가이던스는?",
      "$240.0B~$247.0B", ["0001018724-26-000038"], ["between $240.0 billion and $247.0 billion"]),
     ("q06", "AMZN", "en", "results", "How much did AWS segment sales grow in Q3 2026?",
-     "+39%, $46.0B", ["0001018724-26-000038"], ["AWS segment sales increased 39%", "AWS net sales increased 39.3%", "over 39% year-over-year revenue growth"]),
+     "+39%, $46.0B", ["0001018724-26-000038", "0001018724-26-000040"], ["AWS segment sales increased 39%", "AWS net sales increased 39.3%", "over 39% year-over-year revenue growth",
+      "AWS sales increased 39% in Q3 2026"]),
     ("q07", "AMZN", "ko", "quote", "앤디 재시는 AWS의 2027~2028년 매출 성장률을 어떻게 전망했나요?",
      "두 해 모두 40% 이상", ["0001018724-26-000038"], ["projected revenue growth rates of over 40%"]),
     ("q08", "META", "ko", "guidance", "메타의 2026년 4분기 매출 전망 범위는?",
@@ -53,8 +55,9 @@ QUESTIONS = [
     ("q16", "HD", "ko", "guidance", "홈디포의 2026 회계연도 동일점포 매출 성장 가이던스(11월 갱신)는?",
      "약 1.4%", ["0000354950-26-000184"], ["Comparable sales growth of approximately 1.4%"]),
     ("q17", "HD", "en", "results", "What were Home Depot's comparable sales in the third quarter of fiscal 2026?",
-     "+2.2%", ["0000354950-26-000184"],
-     ["Comparable sales for the third quarter of fiscal 2026 increased 2.2%", "Comparable sales (% change) | 2.2"]),
+     "+2.2%", ["0000354950-26-000184", "0001628280-26-075287"],
+     ["Comparable sales for the third quarter of fiscal 2026 increased 2.2%", "Comparable sales (% change) | 2.2",
+      "comparable sales for the third quarter of fiscal 2026 increased 2.2%"]),
     ("q18", "CRM", "ko", "guidance", "세일즈포스가 8월에 올린 2027 회계연도 연간 매출 가이던스는?",
      "$46.1B~$46.4B", ["0001108524-26-000187"], ["$46.1 billion to $46.4 billion", "$46.1 - $46.4 billion"]),
     ("q19", "PG", "ko", "guidance", "P&G의 2027 회계연도 core EPS 전망 범위는?",
