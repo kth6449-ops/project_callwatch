@@ -14,17 +14,26 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from .edgar import SecClient, SecError
 from .jobs import _service_status
 
-LISTED = {"NYSE", "NASDAQ", "CBOE"}
+LISTED = {"NYSE", "NASDAQ", "CBOE", "TXSE"}   # TXSE: 2026년 개장한 텍사스 증권거래소 (DDS 등, 관문 1에서 발견)
 SEED = Path(__file__).resolve().parent / "seed" / "sp500_guidance_by_company.csv"
 SEED_DATE = "2026-11-26"   # date of the S&P 500 scan that produced the seed file
 PENDING_REASON = "가이던스 미조사 — 조회하면 분석"
 EXCLUDED_REASON = "장외(OTC) 또는 거래소 정보 없음 — 실적 발표 8-K가 드물어 대상에서 제외"
+FUND_REASON = "ETF·펀드 — 기업 실적·가이던스가 없어 서비스 외 (검색과 포트폴리오 비중에만 표시)"
+# 기획서 07장: ETF·펀드는 '서비스 외'. SEC 목록에는 업종 정보가 없어 이름으로 가린다(리츠 'Trust'는 제외하지 않음)
+_FUND = re.compile(r"\bETFS?\b|\bETNS?\b|\bFUNDS?\b|^(?:SPDR|ISHARES|VANGUARD|PROSHARES|DIREXION|INVESCO QQQ|"
+                   r"GRAYSCALE|GLOBAL X|SCHWAB STRATEGIC|SELECT SECTOR SPDR)\b", re.I)
+
+
+def is_fund(name: str) -> bool:
+    return bool(_FUND.search(name or ""))
 
 
 @dataclass
@@ -52,7 +61,7 @@ def parse(data: dict) -> tuple[dict[str, dict], list[tuple]]:
         seen.add(t)
         exch = rec.get("exchange") or None
         listed = (exch or "").upper() in LISTED
-        c = companies.setdefault(cik, {"name": rec["name"], "listed": False, "n": 0})
+        c = companies.setdefault(cik, {"name": rec["name"], "listed": False, "n": 0, "fund": is_fund(rec["name"])})
         c["listed"] = c["listed"] or listed
         tickers.append((t, cik, exch, c["n"] == 0))
         c["n"] += 1
@@ -94,8 +103,9 @@ def run(conn, sec: SecClient, seed_path: Path | str | None = SEED, seed_date: st
                        service_reason = CASE WHEN company.guidance_grade IS NULL THEN EXCLUDED.service_reason
                                              ELSE company.service_reason END,
                        updated_at = now()""",
-                [(cik, c["name"], "pending" if c["listed"] else "excluded",
-                  PENDING_REASON if c["listed"] else EXCLUDED_REASON) for cik, c in companies.items()])
+                [(cik, c["name"], "pending" if c["listed"] and not c["fund"] else "excluded",
+                  FUND_REASON if c["fund"] else (PENDING_REASON if c["listed"] else EXCLUDED_REASON))
+                 for cik, c in companies.items()])
             cur.executemany(
                 """INSERT INTO ticker (ticker, cik, exchange, is_primary) VALUES (%s, %s, %s, %s)
                    ON CONFLICT (ticker) DO UPDATE SET cik = EXCLUDED.cik, exchange = EXCLUDED.exchange,

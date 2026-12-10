@@ -317,6 +317,21 @@ def test_universe_parse_primary_and_listing():
         "0009999991": True, "0009999992": False, "0009999993": False, "0009999994": True}
 
 
+def test_universe_txse_listed_and_funds_excluded():
+    """관문 1(12-10): DDS(TXSE)가 장외로 제외되고 SPY 같은 ETF가 '미조사'로 남던 문제."""
+    from app.collect import tickers as U
+
+    companies, _ = U.parse({"fields": ["cik", "name", "ticker", "exchange"], "data": [
+        [9999981, "DILLARD'S, INC.", "DDS", "TXSE"],
+        [9999982, "SPDR S&P 500 ETF TRUST", "SPY", "NYSE"],
+        [9999983, "FEDERAL REALTY INVESTMENT TRUST", "FRT", "NYSE"],
+        [9999984, "iShares Gold Trust", "IAU", "NYSE"],
+        [9999985, "Gabelli Equity Trust Fund", "GAB", "NYSE"]]})
+    assert companies["0009999981"]["listed"] and not companies["0009999981"]["fund"]
+    assert [companies[c]["fund"] for c in ("0009999982", "0009999983", "0009999984", "0009999985")] == \
+        [True, False, True, True]
+
+
 def test_seed_file_shipped_with_repo():
     from app.collect import tickers as U
 
