@@ -1,0 +1,341 @@
+{
+  "run_at": "2026-12-10T20:29:47",
+  "embed_model": "gemini-embedding-001",
+  "k": 5,
+  "sections": null,
+  "since": "2026-09-11",
+  "overall": {
+    "n": 20,
+    "hit": 0.75,
+    "mrr": 0.675
+  },
+  "by_group": {
+    "lang=en": {
+      "n": 5,
+      "hit": 0.6,
+      "mrr": 0.6
+    },
+    "lang=ko": {
+      "n": 15,
+      "hit": 0.8,
+      "mrr": 0.7
+    },
+    "type=guidance": {
+      "n": 11,
+      "hit": 0.727,
+      "mrr": 0.636
+    },
+    "type=quote": {
+      "n": 2,
+      "hit": 1.0,
+      "mrr": 1.0
+    },
+    "type=results": {
+      "n": 6,
+      "hit": 0.667,
+      "mrr": 0.583
+    },
+    "type=strategy": {
+      "n": 1,
+      "hit": 1.0,
+      "mrr": 1.0
+    }
+  },
+  "questions": [
+    {
+      "qid": "q01",
+      "ticker": "NVDA",
+      "lang": "ko",
+      "type": "guidance",
+      "rank": 1,
+      "got": [
+        42,
+        82,
+        36,
+        60,
+        101
+      ],
+      "top1_similarity": 0.786
+    },
+    {
+      "qid": "q02",
+      "ticker": "NVDA",
+      "lang": "en",
+      "type": "guidance",
+      "rank": null,
+      "got": [
+        39,
+        42,
+        37,
+        2,
+        54
+      ],
+      "top1_similarity": 0.786
+    },
+    {
+      "qid": "q03",
+      "ticker": "NVDA",
+      "lang": "ko",
+      "type": "results",
+      "rank": 2,
+      "got": [
+        39,
+        37,
+        2,
+        43,
+        101
+      ],
+      "top1_similarity": 0.772
+    },
+    {
+      "qid": "q04",
+      "ticker": "NVDA",
+      "lang": "ko",
+      "type": "quote",
+      "rank": 1,
+      "got": [
+        38,
+        44,
+        46,
+        47,
+        58
+      ],
+      "top1_similarity": 0.778
+    },
+    {
+      "qid": "q05",
+      "ticker": "AMZN",
+      "lang": "ko",
+      "type": "guidance",
+      "rank": 2,
+      "got": [
+        343,
+        344,
+        374,
+        379,
+        364
+      ],
+      "top1_similarity": 0.819
+    },
+    {
+      "qid": "q06",
+      "ticker": "AMZN",
+      "lang": "en",
+      "type": "results",
+      "rank": 1,
+      "got": [
+        324,
+        323,
+        325,
+        364,
+        327
+      ],
+      "top1_similarity": 0.78
+    },
+    {
+      "qid": "q07",
+      "ticker": "AMZN",
+      "lang": "ko",
+      "type": "quote",
+      "rank": 1,
+      "got": [
+        327,
+        381,
+        374,
+        344,
+        378
+      ],
+      "top1_similarity": 0.731
+    },
+    {
+      "qid": "q08",
+      "ticker": "META",
+      "lang": "ko",
+      "type": "guidance",
+      "rank": 1,
+      "got": [
+        612,
+        613,
+        606,
+        635,
+        644
+      ],
+      "top1_similarity": 0.785
+    },
+    {
+      "qid": "q09",
+      "ticker": "META",
+      "lang": "ko",
+      "type": "guidance",
+      "rank": 1,
+      "got": [
+        612,
+        613,
+        610,
+        615,
+        609
+      ],
+      "top1_similarity": 0.742
+    },
+    {
+      "qid": "q10",
+      "ticker": "META",
+      "lang": "en",
+      "type": "strategy",
+      "rank": 1,
+      "got": [
+        614,
+        615,
+        607,
+        613,
+        625
+      ],
+      "top1_similarity": 0.776
+    },
+    {
+      "qid": "q11",
+      "ticker": "WMT",
+      "lang": "ko",
+      "type": "guidance",
+      "rank": 1,
+      "got": [
+        942,
+        953,
+        1009,
+        997,
+        1008
+      ],
+      "top1_similarity": 0.738
+    },
+    {
+      "qid": "q12",
+      "ticker": "WMT",
+      "lang": "ko",
+      "type": "guidance",
+      "rank": null,
+      "got": [
+        942,
+        950,
+        871,
+        949,
+        946
+      ],
+      "top1_similarity": 0.764
+    },
+    {
+      "qid": "q13",
+      "ticker": "WMT",
+      "lang": "en",
+      "type": "results",
+      "rank": null,
+      "got": [
+        865,
+        946,
+        941,
+        878,
+        948
+      ],
+      "top1_similarity": 0.782
+    },
+    {
+      "qid": "q14",
+      "ticker": "LLY",
+      "lang": "ko",
+      "type": "guidance",
+      "rank": 1,
+      "got": [
+        1533,
+        1511,
+        1519,
+        1514,
+        1526
+      ],
+      "top1_similarity": 0.737
+    },
+    {
+      "qid": "q15",
+      "ticker": "LLY",
+      "lang": "ko",
+      "type": "results",
+      "rank": null,
+      "got": [
+        1526,
+        1519,
+        1511,
+        1516,
+        1514
+      ],
+      "top1_similarity": 0.771
+    },
+    {
+      "qid": "q16",
+      "ticker": "HD",
+      "lang": "ko",
+      "type": "guidance",
+      "rank": 2,
+      "got": [
+        1699,
+        1684,
+        1685,
+        1682,
+        1709
+      ],
+      "top1_similarity": 0.734
+    },
+    {
+      "qid": "q17",
+      "ticker": "HD",
+      "lang": "en",
+      "type": "results",
+      "rank": 1,
+      "got": [
+        1682,
+        1699,
+        1683,
+        1698,
+        1696
+      ],
+      "top1_similarity": 0.776
+    },
+    {
+      "qid": "q18",
+      "ticker": "CRM",
+      "lang": "ko",
+      "type": "guidance",
+      "rank": null,
+      "got": [],
+      "top1_similarity": null
+    },
+    {
+      "qid": "q19",
+      "ticker": "PG",
+      "lang": "ko",
+      "type": "guidance",
+      "rank": 1,
+      "got": [
+        2120,
+        2121,
+        2119,
+        2157,
+        2158
+      ],
+      "top1_similarity": 0.804
+    },
+    {
+      "qid": "q20",
+      "ticker": "PG",
+      "lang": "ko",
+      "type": "results",
+      "rank": 1,
+      "got": [
+        2107,
+        2119,
+        2120,
+        2111,
+        2112
+      ],
+      "top1_similarity": 0.772
+    }
+  ],
+  "label": "since3m"
+}

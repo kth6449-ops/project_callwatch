@@ -1,6 +1,7 @@
 """질문을 벡터로 바꿔 해당 종목에서 가장 가까운 문단을 찾는다 (A의 match_chunks 사용)."""
 
 import sys
+from datetime import date
 
 from pgvector.psycopg import register_vector
 
@@ -27,7 +28,9 @@ def service_info(ticker: str) -> tuple[str, str] | None:
             (ticker.upper(),),
         ).fetchone()
 
-def search(question: str, ticker: str, k: int = TOP_K, sections: list[str] | None = None) -> list[dict]:
+def search(question: str, ticker: str, k: int = TOP_K, sections: list[str] | None = None,
+           since: date | None = None) -> list[dict]:
+    """since: 이 날짜 이후에 제출된 공시만 검색한다 (최신 공시 우선). None이면 전체."""
     qvec = embed_texts([question], task="RETRIEVAL_QUERY")[0]          # 빈칸 B
     with connect() as conn:
         register_vector(conn)
@@ -36,12 +39,16 @@ def search(question: str, ticker: str, k: int = TOP_K, sections: list[str] | Non
         if cik is None:
             raise ValueError(f"{ticker}: 종목을 찾을 수 없습니다")
         rows = conn.execute(
-            "select id, accession, section, similarity, text "
-            "from match_chunks(%s::vector, %s, %s, %s)",
-            (qvec, cik, k, sections),                         # 빈칸 C
+            "select m.id, m.accession, m.section, m.similarity, m.text, f.filed_at, rd.url "
+            "from match_chunks(%s::vector, %s, %s, %s, %s) m "
+            "join filing f on f.accession = m.accession "
+            "join document_chunk dc on dc.id = m.id "
+            "join raw_document rd on rd.id = dc.document_id "
+            "order by m.similarity desc",
+            (qvec, cik, k, sections, since),                  # 빈칸 C
         ).fetchall()
     return [
-        {"id": r[0], "accession": r[1], "section": r[2], "similarity": r[3], "text": r[4]}
+        {"id": r[0], "accession": r[1], "section": r[2], "similarity": r[3], "text": r[4], "filed_at": r[5], "url": r[6]}
         for r in rows
     ]
 
@@ -54,5 +61,5 @@ if __name__ == "__main__":
         print(f"{ticker}: 검색 결과가 없습니다. (서비스 상태: {status})")
         print(f"    이유: {reason}")
     for n, hit in enumerate(hits, 1):
-        print(f"[{n}] {hit['similarity']:.3f}  {hit['section']:<8} {hit['accession']}")
+        print(f"[{n}] {hit['similarity']:.3f}  {hit['section']:<8} {hit['accession']}  {hit['filed_at']}")
         print(f"    {hit['text'][:200]}")
