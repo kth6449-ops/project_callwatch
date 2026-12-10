@@ -14,7 +14,7 @@
 | 파트 | 담당 | 브랜치 | 지금 하는 일 | 막힌 것 | 갱신 |
 |---|---|---|---|---|---|
 | A 데이터 수집·저장 | 송수원 | `feat/collect` | A 코드 PR #4(`feat/collect`): 스키마 001~003, 수집기, 종목 목록, 정기 수집, 기획서 07장 소스(10-K/10-Q 본문 구간, 8-K 7.01·8.01, 주가). Codex 리뷰 반영(12-06). Supabase에 주요 8종목 2년·S&P 500 경량 적재 | 정기 수집은 R-009 필요 | 12-06 |
-| B AI 추출·검색 | Graham | `feat/embedding` | 1~6단계 완료. RAG(`rag.py`, gemini-3.8-flash, 최근 6개월, 전망 질문 outlook 우선) 병합. 최근 공시 5,235문단 추가·임베딩(총 23,697), 가이던스 근거 연결 191건(PR #17). 평가 Hit@5 0.90·MRR 0.817 | 다음: 6.5 질의응답 API(D와) | 12-10 |
+| B AI 추출·검색 | Graham | `feat/embedding` | 1~6단계 완료. RAG(`rag.py`, gemini-3.8-flash, 최근 6개월, 전망 질문 outlook 우선) 병합. 최근 공시 5,235문단 추가·임베딩(총 23,697), 가이던스 근거 연결 191건(PR #17). 평가 Hit@5 0.90·MRR 0.817 | 6.5 API 완료(PR #19). 다음: 배포·D 연결, 7단계 | 12-10 |
 | C 판정·리스크 | 미정 | `feat/engine` | | | |
 | D 서비스·UI | 미정 | `feat/api`, `feat/web` | | | |
 
@@ -89,26 +89,29 @@ create index on document_chunk using hnsw (embedding vector_cosine_ops);
 - `period` 표기: 예) `FY2026Q4`, `FY2026` (회사 회계연도 기준. 실제 날짜 변환은 C의 `align.py`)
 - `basis`: `GAAP` 또는 `non-GAAP`
 
-### 3.3 검색·질의응답 API (B ↔ D) · 제안
+### 3.3 검색·질의응답 API (B ↔ D) · 구현 (12-10, PR #19)
+
+D 담당이 미정이라 B가 `app/api/`에 먼저 만들었다(6.5단계). D가 정해지면 이 앱(`app/api/main.py`)에 다른 경로를 붙이고, 응답 모양을 바꿀 때는 이 절에 먼저 적는다. Swagger: `uvicorn app.api.main:app --reload` → `/docs`
 
 ```
-GET  /search?q=...&ticker=AAPL&k=5
-  → [{ "accession", "section", "chunk_index", "text", "distance", "url" }]
+GET  /search?q=...&ticker=NVDA&k=5&section=outlook&all_dates=false
+  → { "ticker", "since", "hits": [{ "id", "accession", "section", "similarity", "filed_at", "url", "text" }],
+      "service_status"?, "reason"? }          # 결과가 없을 때만 상태와 이유
+
+POST /ask  { "question": "...", "ticker": "NVDA", "all_dates": false }
+  → { "question", "ticker", "answer": "... [2]",
+      "sources": [{ "n", "chunk_id", "accession", "filed_at", "section", "similarity", "url", "text" }],
+      "cited": [1, 2], "model": "gemini-3.8-flash", "since": "2026-06-13" }
+
+GET  /evidence/{chunk_id}                     # guidance.source_chunk_id, /ask의 chunk_id
+  → { "chunk_id", "ticker", "accession", "form", "filed_at", "section", "url", "text" }
+
+GET  /health → { "status": "ok" }
 ```
 
-**B 갱신 제안 (12-09)**: `search.py` 실제 반환 기준. `distance` 대신 `similarity`(1 − 코사인 거리, 클수록 가까움). 결과가 없으면 종목의 서비스 상태와 이유를 함께 돌려줘 화면이 "제한 서비스"·"서비스 외 기업"을 표시할 수 있게 한다.
-
-```
-GET  /search?q=...&ticker=NVDA&k=5
-  → { "ticker": "NVDA", "hits": [{ "id", "accession", "section", "similarity", "text" }] }
-
-GET  /search?q=...&ticker=AAPL      (문단 없음)
-  → { "ticker": "AAPL", "hits": [], "service_status": "limited",
-      "reason": "8-K 실적 발표에 숫자 가이던스 없음 (컨퍼런스콜에서만 제시하거나 미제공)" }
-
-POST /ask  { "question": "...", "ticker": "AAPL" }
-  → { "answer": "... [1] ...", "sources": [{ "n": 1, "accession", "text", "url" }] }
-```
+- 기본 검색 범위는 최근 6개월. `all_dates=true`로 전체. 없는 종목은 404
+- 화면 표시 제안: 답변의 `[n]`을 누르면 `sources[n-1].text`와 `url`(SEC 원문). 가이던스 화면은 `source_chunk_id`로 `/evidence` 호출
+- 배포 시 `.env`의 `CORS_ORIGINS`에 화면 주소(쉼표 구분). 비우면 모두 허용
 
 ## 4. 미확인·결정 대기
 
@@ -147,6 +150,7 @@ POST /ask  { "question": "...", "ticker": "AAPL" }
 | 12-10 | RAG 기본 검색 범위 최근 6개월(`--all-dates`로 끔) | Graham | eval MRR 0.650 → 0.817. 3개월은 직전 분기 공시가 잘려 오히려 낮음 |
 | 12-10 | RAG 생성 모델 `gemini-3.8-flash`. 전망 질문이면 outlook 상위 2개를 앞에 둠 | Graham | 가이던스 MRR 0.909 → 0.955 |
 | 12-10 | B 가이던스 범위: LLM 추출은 하지 않고 근거 문단 연결(`source_chunk_id`)만. 추출은 C 규칙(G-1) | Graham | 서비스에서 검색·근거로 보여 줄 수 있으면 충분. C에는 사후 공유(R-022) |
+| 12-10 | 6.5단계 API는 B가 `app/api/`까지 작성 (D 미정) | Graham | 시간 부족. D가 정해지면 같은 앱에 경로 추가 |
 | 12-10 | 문단 없는 문서는 주요 종목 8-K 전부 + 최근 6개월 10-Q·10-K만 문단화 | Graham | 전부 넣으면 DB 무료 한도 초과(R-021) |
 | 12-10 | 평가 세트(R-007)는 B가 혼자 작성. 정답은 벡터 검색이 아니라 "공시 번호 + 답 문구"로 지정하고 스크립트가 문단 ID를 찾는다 | Graham | 시간 부족. 문단이 다시 나뉘면 `python -m eval.build_eval_set` 재실행 |
 
@@ -217,15 +221,15 @@ POST /ask  { "question": "...", "ticker": "AAPL" }
 - 새 문단: `python -m app.pipeline.chunk --featured --forms 8-K --dry-run` → 실행 → `python -m app.pipeline.store --all`
 - 근거 연결: `python -m app.pipeline.link_guidance` (C 재적재 후)
 
-**다시 시작할 곳: PR #17 병합 → 6.5단계 질의응답 API**
+**다시 시작할 곳: PR #19 병합 → 배포(Render)·화면 연결 → 7단계**
 
 1. PR #17 병합 (C 리뷰어 지정됨. 데이터는 이미 DB에 반영)
-2. 6.5단계: D와 `POST /ask` 응답 모양 합의(3.3). `rag.answer()` 반환값(answer, sources[n, chunk_id, accession, filed_at, section, similarity, text], cited, model, since)을 그대로 쓰는 안
+2. 6.5단계 완료(PR #19): `/search`, `/ask`, `/evidence/{id}`, `/health`. 3.3 참고. 배포·화면 연결은 D 담당 확정 후 또는 B가 Render에 먼저
 3. 시간이 남으면 7단계: Flash vs Flash-Lite 답변 비교
 
 **Graham이 결정할 것**
 
 | 무엇 | 선택지 | 언제 |
 |---|---|---|
-| 질의응답 API를 누가 만들지 | B가 `api/routes/ask.py` 작성 / D에 `answer()`만 넘김 | 6.5단계 전 |
+| API 배포 | B가 Render에 먼저 / D 확정 후 | 데모 전 |
 | 중복 문단 처리 | 공시당 1개 / 그대로 | 시간 남으면 |
