@@ -13,25 +13,27 @@
 
 | 파트 | 담당 | 브랜치 | 지금 하는 일 | 막힌 것 | 갱신 |
 |---|---|---|---|---|---|
-| A 데이터 수집·저장 | 송수원 | `feat/collect` | A 코드 PR #4(`feat/collect`): 스키마 001~003, 수집기, 종목 목록, 정기 수집, 기획서 07장 소스(10-K/10-Q 본문 구간, 8-K 7.01·8.01, 주가). Codex 리뷰 반영(12-06). Supabase에 주요 8종목 2년·S&P 500 경량 적재 | 정기 수집은 R-009 필요 | 12-06 |
+| A 데이터 수집·저장 | 송수원 | `feat/collect`, `fix/*` | A-1~A-5 완료. A-5: 12-10 예약 실행(job_run #18~#20, 07:17 예정이 19:29에 실행) 사람 개입 없이 success. 관문 1 조건부 통과(기록 `7_진행현황_공유/관문1_확인기록_20261210.md`). PR 대기: #14(TXSE·ETF), `feat/migration-005`(R-018) | 005는 DB 용량 확인 후 병합(R-021) | 12-10 |
 | B AI 추출·검색 | Graham | `feat/embedding` | 1~6단계 완료. RAG(`rag.py`, gemini-3.8-flash, 최근 6개월, 전망 질문 outlook 우선) 병합. 최근 공시 5,235문단 추가·임베딩(총 23,697), 가이던스 근거 연결 191건(PR #17). 평가 Hit@5 0.90·MRR 0.817 | 6.5 API 완료(PR #19). 다음: 배포·D 연결, 7단계 | 12-10 |
-| C 판정·리스크 | 미정 | `feat/engine` | | | |
+| C 판정·리스크 | 송수원 | `feat/engine` (PR #13) | G-1 가이던스 적재, C-1 판정·진행률, C-3 리스크 등급 완료. Supabase 주요 8종목: 가이던스 191, 판정 상회 40·부합 25·하회 6·대기 32·참고 88, score 8종목. 판정에 근거 문단 연결(`evidence_chunk_ids`). C-2 수정 이력은 회복안대로 기한 후 | 다음: 정기 수집 뒤 엔진 자동 실행, HD 가이던스 보완(판정 0건), S&P 500 확대(팀 결정) | 12-10 |
 | D 서비스·UI | 미정 | `feat/api`, `feat/web` | | | |
 
 ## 2. 요청
 
 | ID | 날짜 | 요청 → 받는 쪽 | 내용 | 필요 시점 | 상태 |
 |---|---|---|---|---|---|
-| R-022 | 12-10 | B → C (사후 공유) | `guidance.source_chunk_id`를 B가 채움(191건, `python -m app.pipeline.link_guidance`). B가 쓰는 `guidance` 열은 이것 하나. C가 가이던스를 다시 적재하면(rule 행 삭제 후 재삽입) 연결이 사라지므로 적재 뒤 위 명령을 실행하거나 B에 알려 주기. B는 데모 전 LLM 추출을 하지 않는다(G-1은 C 규칙 추출로 확정) | C 재적재 때 | 공유 |
-| R-021 | 12-10 | B → A (알림) | DB 용량: 358MB → 406MB(문단 5,235개 추가). 문단 1개 ≈ 10KB. 문단 없는 문서가 아직 약 290건(약 30,000문단, 300MB)이라 전부 넣으면 무료 한도 500MB 초과. B는 주요 종목 8-K + 최근 6개월 10-Q·10-K만 넣었다. 정기 수집 뒤 문단화 범위(R-015)를 정할 때 용량을 함께 볼 것 | 데모 전 | 알림 |
-| R-020 | 12-10 | B → A | 마이그레이션 번호: 004는 B가 사용(`004_search_iterative_scan.sql`, 적용 완료). A의 다음 마이그레이션은 005부터. 같은 번호를 두 파일이 쓰면 `migrate`가 멈춘다 | 다음 마이그레이션 전 | 열림 |
+| R-024 | 12-10 | C → D | C 데이터 읽는 법. `verdict`는 `is_current = true`만(상태 `above` 상회·`within` 부합·`below` 하회·`pending` 대기·`reference` 참고, `progress_pct` 연간 진행률, `evidence_chunk_ids` 근거 문단 → B `GET /evidence/{id}`). `score`는 종목별 `as_of` 최신 1행(`credibility`, `hit_rate`, `style`, `risk_likelihood`×`risk_impact`, `risk_grade` low/medium/high). 포트폴리오는 `app.engine.score.portfolio_score(cur, owner)`. 근거 공시 링크는 `guidance.source_accession` → `filing.url`. 목록에 없는 ETF(QQQ 등)는 '목록에 없는 종목 — 서비스 외'로 표시 부탁 | D-1 응답 형식 합의 때 | 열림 |
+| R-023 | 12-10 | A → B·C·D (알림) | `actual`에 10-Q의 '최근 12개월' 합계가 `fiscal_period = 'FY'`로 저장된 행이 있다(AMZN 설비투자 등, A 수집기 버그). 연간 값은 기간 끝이 회계연도 말(`company.fiscal_year_end`)과 맞는 행만 쓸 것. C 판정은 처리함. A 수집기는 데모 후 수정 | 즉시 | 열림 |
+| R-022 | 12-10 | B → C (사후 공유) | `guidance.source_chunk_id`를 B가 채움(191건, `python -m app.pipeline.link_guidance`). B가 쓰는 `guidance` 열은 이것 하나. C가 가이던스를 다시 적재하면(rule 행 삭제 후 재삽입) 연결이 사라지므로 적재 뒤 위 명령을 실행하거나 B에 알려 주기. B는 데모 전 LLM 추출을 하지 않는다(G-1은 C 규칙 추출로 확정) | C 재적재 때 | 해결 (12-10): C 적재기가 같은 가이던스의 `id`·`source_chunk_id`를 유지하고 값만 갱신하도록 수정(PR #13 `0779b9f`). 인용문이 바뀐 행만 비움. 엔진 순서: `load_guidance` → `link_guidance`(B) → `judge` → `score`. 판정 `evidence_chunk_ids`는 `source_chunk_id`에서 채움 |
+| R-021 | 12-10 | B → A (알림) | DB 용량: 358MB → 406MB(문단 5,235개 추가). 문단 1개 ≈ 10KB. 문단 없는 문서가 아직 약 290건(약 30,000문단, 300MB)이라 전부 넣으면 무료 한도 500MB 초과. B는 주요 종목 8-K + 최근 6개월 10-Q·10-K만 넣었다. 정기 수집 뒤 문단화 범위(R-015)를 정할 때 용량을 함께 볼 것 | 데모 전 | A 확인 (12-10): 005(R-018)가 문단 표를 한 벌 더 쓰므로 406MB에서 약 +50~60MB 예상(문단 23,697개). 병합 전 Supabase 용량을 보고 정한다. 정기 수집 문단화는 데모 후에 동의 |
+| R-020 | 12-10 | B → A | 마이그레이션 번호: 004는 B가 사용(`004_search_iterative_scan.sql`, 적용 완료). A의 다음 마이그레이션은 005부터. 같은 번호를 두 파일이 쓰면 `migrate`가 멈춘다 | 다음 마이그레이션 전 | 확인 (12-10): A 다음 마이그레이션은 005(R-018) |
 | R-019 | 12-10 | B → A (긴급) | **정기 수집 후 주요 종목이 `limited`로 강등됨.** SEC 403 해결 뒤 main 수집(run 48326134164, 12-09 14:37 UTC)에서 주요 8종목 모두 `grade=N`, `changed=16~25`, `sections=0`. `jobs.py` `_store_document`는 저장된 원문과 sha256이 다르면(`changed`) 덮어쓰지 않고 `None`을 돌려준다. 그러면 `grades`가 비어 `res.grade = "N"`이 되고, 끝에서 `company`를 `guidance_grade='N'`, `service_status='limited'`로 덮어쓴다. 확인: NVDA·AMZN·WMT·PG 모두 `limited`, 사유 "숫자 가이던스 없음". 문단·임베딩(18,462개)은 그대로다. 제안: ① `changed`일 때도 새 원문으로 `detect()`한 결과를 돌려주거나 기존 `raw_document.guidance_grade`를 쓰기 ② 등급을 하나도 얻지 못하면 기존 등급 유지(`earnings_missing`과 같게) ③ 원문 sha가 왜 바뀌었는지 확인(SEC 응답 압축·헤더 차이 등) ④ 고친 뒤 featured 재실행으로 상태 복구 | 다음 정기 수집(12-10 목 07:17 KST) 전. 못 고치면 schedule 잠시 끄기 | 완료 (12-10): PR #12 병합 후 featured 재수집, 8종목 A·B / service 복구 확인 |
-| R-018 | 12-09 | B → A | `text_hash`는 아직 비어 있다(B는 `embedding`·`embed_model`·`embedded_at`만 채움). R-002의 NOT NULL 전환 전에 기존 행 값을 누가 채울지 정하기. B 제안: A가 마이그레이션에서 `md5(text)`로 일괄 채움 | NOT NULL 전환 전 | 열림 |
+| R-018 | 12-09 | B → A | `text_hash`는 아직 비어 있다(B는 `embedding`·`embed_model`·`embedded_at`만 채움). R-002의 NOT NULL 전환 전에 기존 행 값을 누가 채울지 정하기. B 제안: A가 마이그레이션에서 `md5(text)`로 일괄 채움 | NOT NULL 전환 전 | PR `feat/migration-005`(12-10): B 제안대로 `md5(text)`로 채우고 NOT NULL, 트리거로 이후 문단 자동 채움(B 코드 변경 없음). 로컬 6,000행 시험 +21%. 용량은 R-021 참고 |
 | R-017 | 12-09 | B → A | DB 비밀번호 교체: `DATABASE_URL`(관리자 계정)이 채팅에 노출됨. 데모 후 교체하고 GitHub Actions Secret `DATABASE_URL`도 함께 갱신. 새 주소는 개인 메시지로 | 데모 후 | 열림 |
 | R-016 | 12-09 | B → A | Supabase 대시보드 재초대: 초대 수락 후에도 Graham 대시보드(GitHub 로그인)에 프로젝트가 보이지 않음. Team 화면에서 상태(멤버/Pending)와 초대 이메일 확인 후, Graham의 Account preferences 이메일로 재초대. 역할 Developer | 12-10 | 완료 (12-10): 송수원 확인, Graham 대시보드에서 프로젝트 열림 |
-| R-015 | 12-09 | B → A | 새 공시의 문단 생성 경로: A 정기 수집(`jobs.py`)은 `raw_document`·`document_section`만 만들고 `document_chunk`는 만들지 않는다. 새 공시는 B가 문단을 나누고(1단계, 미완성) 임베딩(`store.py`)해야 검색된다. 확인할 것: ① A가 11-29에 문단을 만든 코드가 남아 있는지(있으면 B가 이어받기) ② 정기 수집 뒤 B 단계(문단 생성 → `python -m app.pipeline.store --all`)를 `collect.yml`에 붙일지. 붙이면 Actions Secret `GEMINI_API_KEY` 필요 | 다음 정기 수집(월 07:17) 전 | 진행 (12-10): B `chunk.py` 완성. 주요 종목 8-K 전부와 최근 6개월 10-Q·10-K를 문단화·임베딩(5,235개). 정기 수집에 붙이는 것은 데모 후(용량, R-021) |
-| R-014 | 12-09 | B → A | 검색 함수 재생성 주의: 004는 함수에 설정만 붙인다. 이후 마이그레이션에서 `match_chunks`·`hybrid_search`를 `CREATE OR REPLACE`로 다시 만들면 설정이 사라진다. 다시 만들 일이 있으면 B와 먼저 협의하거나 함수 정의에 `SET hnsw.iterative_scan = 'strict_order'`를 포함 | 상시 | 열림 |
-| R-013 | 12-09 | B → A | 구간 분류 오류: `section = 'outlook'`에 전망이 아닌 문단이 섞임. 예) MAR 0001048286-26-000005 면책 문구(forward-looking statements), KKR 분기 보도자료의 "전년 대비 N% 증가" 과거 실적. B가 `outlook`만 골라 검색해도 잡음이 들어온다. 면책 문구는 `other`, 과거 실적은 `results`로 | B 5·6단계 전 | 열림 |
+| R-015 | 12-09 | B → A | 새 공시의 문단 생성 경로: A 정기 수집(`jobs.py`)은 `raw_document`·`document_section`만 만들고 `document_chunk`는 만들지 않는다. 새 공시는 B가 문단을 나누고(1단계, 미완성) 임베딩(`store.py`)해야 검색된다. 확인할 것: ① A가 11-29에 문단을 만든 코드가 남아 있는지(있으면 B가 이어받기) ② 정기 수집 뒤 B 단계(문단 생성 → `python -m app.pipeline.store --all`)를 `collect.yml`에 붙일지. 붙이면 Actions Secret `GEMINI_API_KEY` 필요 | 다음 정기 수집(월 07:17) 전 | 진행 (12-10): B `chunk.py` 완성. 주요 종목 8-K 전부와 최근 6개월 10-Q·10-K를 문단화·임베딩(5,235개). 정기 수집에 붙이는 것은 데모 후(용량, R-021). A 답: 11-29 문단 코드는 예전 저장소에만 있고 `chunk.py`로 대체됐으므로 이어받을 것 없음 |
+| R-014 | 12-09 | B → A | 검색 함수 재생성 주의: 004는 함수에 설정만 붙인다. 이후 마이그레이션에서 `match_chunks`·`hybrid_search`를 `CREATE OR REPLACE`로 다시 만들면 설정이 사라진다. 다시 만들 일이 있으면 B와 먼저 협의하거나 함수 정의에 `SET hnsw.iterative_scan = 'strict_order'`를 포함 | 상시 | 확인 (12-10): A·C는 검색 함수를 다시 만들지 않음(005도 해당 없음) |
+| R-013 | 12-09 | B → A | 구간 분류 오류: `section = 'outlook'`에 전망이 아닌 문단이 섞임. 예) MAR 0001048286-26-000005 면책 문구(forward-looking statements), KKR 분기 보도자료의 "전년 대비 N% 증가" 과거 실적. B가 `outlook`만 골라 검색해도 잡음이 들어온다. 면책 문구는 `other`, 과거 실적은 `results`로 | B 5·6단계 전 | 열림. A 12-11 작업 예정 |
 | R-012 | 12-09 | B → A (알림) | `match_chunks`·`hybrid_search`의 종목 필터 누락: HNSW가 전체에서 후보 40개(`ef_search`)를 먼저 뽑고 cik로 거르기 때문에 5개를 요청해도 적게 나온다(NVDA 한국어 질문 2개). 종목이 늘수록 0개가 된다. `hnsw.iterative_scan = strict_order`로 5개 확인. B가 마이그레이션 004로 두 함수에 설정을 붙인다. 적용 전 A에 공유 | 12-10 | 완료 (12-10): 마이그레이션 004 적용(`3cc080e`). 두 함수 `proconfig`에 `hnsw.iterative_scan=strict_order` 확인, NVDA 질문 5개. Supabase `postgres`는 superuser가 아니어서 pgvector를 먼저 불러야(`SELECT '[1,2,3]'::vector`) `ALTER FUNCTION ... SET`이 허용됨 |
 | R-011 | 12-06 | A → B | 검색 함수 소유: `match_chunks`·`hybrid_search`는 A가 002/003에 미리 만들어 둔 것. 검색 로직은 B 범위이므로 B가 고칠 때 새 마이그레이션으로 가져가면 됨. A는 벡터 열·인덱스·`document_section`까지만 책임 | B 4단계 전 | 진행 (12-09): 4단계에서 `match_chunks`의 종목 필터 버그 발견. B가 마이그레이션 004로 가져가 고친다(R-012). 완료 (12-10) |
 | R-010 | 12-06 | A → B·C | 실적 지표 이름: `actual.metric`은 `eps`(희석 EPS)로 저장 중. 3.2 제안의 `eps_diluted`와 하나로 맞추기. 나머지 이름은 3.2 예시와 같음 | B 가이던스 추출 전 | 완료 (12-10): C가 12-10 양식으로 `actual.metric`과 같은 이름 사용 (PR #13) |
@@ -81,13 +83,15 @@ create index on document_chunk using hnsw (embedding vector_cosine_ops);
 
 **B 확인 (12-09)**: A 안으로 합의. B는 임베딩할 때 `embedding`, `embed_model`(`gemini-embedding-001`), `embedded_at`을 채운다. DB는 768차원만 강제하고 모델 이름은 확인하지 않으므로, 한 열에 다른 모델의 벡터를 섞지 않는다. 문서는 `RETRIEVAL_DOCUMENT`, 질문은 `RETRIEVAL_QUERY`로 임베딩한다.
 
-### 3.2 guidance (B ↔ C) · 제안
+### 3.2 guidance (B ↔ C) · 반영 (12-10)
 
-기획서 06장 컬럼을 따른다: `id, cik, metric, period, low, high, basis, segment, quote, source_accession, announced_at`. 합의할 것:
+테이블은 001의 `guidance`. C(송수원)가 12-10에 아래 양식으로 확정하고 G-1에서 적재했다(`app/engine/load_guidance.py`, `extractor = 'rule:v1'`).
 
-- `metric` 값 목록: 예) `revenue`, `gross_margin`, `operating_income`, `eps_diluted`, `capex`
-- `period` 표기: 예) `FY2026Q4`, `FY2026` (회사 회계연도 기준. 실제 날짜 변환은 C의 `align.py`)
-- `basis`: `GAAP` 또는 `non-GAAP`
+- `metric`: `actual.metric`과 같은 이름. `revenue`, `operating_income`, `net_income`, `operating_expenses`, `capex`, `operating_cash_flow`, `eps`(희석), 비율 `gross_margin`·`operating_margin`
+- `period_label`: 회사 회계연도 기준 `FY2027Q1`(분기)·`FY2027`(연간), `actual.fiscal_year`와 같은 표기. `period_start`·`period_end`는 그 회사의 실제 분기 날짜(실적이 없으면 추정)
+- `basis`: `gaap` / `non_gaap` / `unknown`. non-GAAP과 GAAP 민감 지표(EPS·이익률 등)의 `unknown`은 판정하지 않고 참고
+- 값: `value_type` `point`·`range`·`plus_minus`·`growth`. 금액 USD 원단위, 비율·성장률 %(75.5), EPS USD/share
+- `quote`: 원문 문장 그대로(191건 모두 `raw_document.text`에 포함 확인). `source_chunk_id`는 B가 `link_guidance.py`로 채움, C 재적재 때 유지(R-022)
 
 ### 3.3 검색·질의응답 API (B ↔ D) · 구현 (12-10, PR #19)
 
@@ -152,17 +156,24 @@ GET  /health → { "status": "ok" }
 | 12-10 | B 가이던스 범위: LLM 추출은 하지 않고 근거 문단 연결(`source_chunk_id`)만. 추출은 C 규칙(G-1) | Graham | 서비스에서 검색·근거로 보여 줄 수 있으면 충분. C에는 사후 공유(R-022) |
 | 12-10 | 6.5단계 API는 B가 `app/api/`까지 작성 (D 미정) | Graham | 시간 부족. D가 정해지면 같은 앱에 경로 추가 |
 | 12-10 | 문단 없는 문서는 주요 종목 8-K 전부 + 최근 6개월 10-Q·10-K만 문단화 | Graham | 전부 넣으면 DB 무료 한도 초과(R-021) |
+| 12-10 | C 담당 송수원 (개발계획서 v1.1·v2.0 배치). G-1 가이던스 적재도 C가 수행 | 송수원 | v2.0 결정 1번 권고는 B였으나 B 일정(검증)과 C 선행 관계를 고려 |
+| 12-10 | 가이던스 양식 확정(3.2) | 송수원 | R-004·R-010 |
+| 12-10 | 판정 규칙 v1: 최초 보고 실적 기준, 범위는 그대로, 한 값은 ±10% 부합, 범위 밖 5% 이내는 근접. 성장률은 전년 같은 기간, 이익률은 이익/매출 | 송수원 | `app/engine/judge.py` |
+| 12-10 | 리스크 v1: 적중률·신뢰도(매출·EPS 1.5배, 1년마다 절반 가중)·성향, 발생가능성(최근 미달 60% + 연간 진행률 부족 40%) × 영향도(미달 폭 + 매출·EPS 가산), ≤6 low · ≤12 medium · high. 비용 지표는 방향 반대, 설비투자는 중립 | 송수원 | `app/engine/score.py`. 경계값은 발표 전 팀 검토 |
+| 12-10 | 관문 1 조건부 통과: 표본 20개·경계 사례에서 서비스 구분 논리 확인. D-1·D-2 착수 가능. 남은 것(미조사 5,546곳 분류, 제한 기업 실적, 목록에 없는 ETF)은 팀 결정 | 송수원 (PM 승인 필요) | `7_진행현황_공유/관문1_확인기록_20261210.md` |
+| 12-10 | A-5 정기 수집 완료: 예약 실행이 사람 개입 없이 success(job_run #18~#20) | 송수원 | GitHub가 07:17 예약을 19:29에 실행. 데모 주간만 금요일 실행 추가(PR #12) |
 | 12-10 | 평가 세트(R-007)는 B가 혼자 작성. 정답은 벡터 검색이 아니라 "공시 번호 + 답 문구"로 지정하고 스크립트가 문단 ID를 찾는다 | Graham | 시간 부족. 문단이 다시 나뉘면 `python -m eval.build_eval_set` 재실행 |
 
 ## 6. 작업 재개 메모
 
 작업을 멈출 때 자기 파트의 "다시 시작할 곳"을 남긴다. 다시 시작할 때 이 절부터 읽는다.
 
-### A파트 (송수원) · 12-06
+### A·C파트 (송수원) · 12-10
 
-- PR: #4 `feat/collect`(A 코드, 기획서 07장 소스·Codex 리뷰 반영 포함), #5 `docs/collab-a`(이 갱신). Supabase에는 003까지 적용
-- 적재 명령: `python -m app.collect.jobs --featured` / `--universe` / `--sp500`. 정기 수집은 `.github/workflows/collect.yml`(R-009 Secrets 필요)
-- 다음 작업: 정기 수집 1회 확인(R-009 후), Codex 리뷰 남은 항목(출처 컬럼 일관성 제약, 기업별 대표 티커 1개 제약, 7.01 실적 판정을 공시 단위로) 검토, C 담당 확정 시 가이던스 적재와 판정 테이블 연결
+- Mac 저장소는 `feat/engine`에서 작업 중. PR #13·#14·005가 병합되면 `git checkout main && git pull`
+- 엔진 실행(`backend/`): `python -m app.engine.load_guidance --featured` → (B) `python -m app.pipeline.link_guidance` → `python -m app.engine.judge --featured` → `python -m app.engine.score --featured`. `--dry-run --report 파일.md`로 검토표
+- 다시 시작할 곳(12-11): 금요일 예약 수집 확인 → `collect.yml`에 엔진 단계 연결 → HD 가이던스 보완(판정 0건) → R-013 → 005 병합 여부(용량, R-021) → 팀 결정 시 미조사 분류·제한 기업 실적·S&P 500 엔진 확대
+- 데모 후: R-017 비밀번호 교체, R-023 수집기 수정, R-019 ③(sha 차이 원인), DART 키 재발급, `fix/sec-diagnostic` 브랜치 삭제
 
 ### B파트 (Graham) · 12-10 저녁
 
