@@ -6,7 +6,7 @@
 - basis: gaap / non_gaap / unknown. non-GAAP은 판정하지 않고 참고로만 쓴다(C)
 - 단위: 금액 USD 원단위, 비율 %, EPS USD/share
 
-같은 종목을 다시 돌리면 rule 추출분을 지우고 새로 넣는다(멱등). 판정(verdict)은 guidance를 따라 지워지므로 C가 다시 계산한다.
+같은 종목을 다시 돌리면 같은 가이던스는 행을 유지하고 값만 갱신한다(멱등). B의 근거 문단 연결과 판정 이력이 남는다.
 
 실행 (backend 폴더):
     python -m app.engine.load_guidance --featured --dry-run --report ../guidance_report.md
@@ -182,18 +182,45 @@ def extract_company(cur, cik: str, stats: Stats) -> list[Row]:
     return list(rows.values())
 
 
-def write(cur, cik: str, rows: list[Row]) -> None:
-    cur.execute("DELETE FROM guidance WHERE cik = %s AND extractor LIKE 'rule:%%'", (cik,))
+def write(cur, cik: str, rows: list[Row]) -> tuple[int, int, int]:
+    """같은 가이던스(종목·지표·기준·부문·기간·출처 공시)는 행을 지우지 않고 값만 갱신한다.
+    그래야 B가 연결한 근거 문단(source_chunk_id, link_guidance.py)과 판정(verdict) 이력이 남는다.
+    인용문이 바뀐 행만 근거 문단을 비워 B가 다시 연결하게 한다. 더 이상 뽑히지 않는 rule 행은 지운다.
+    -> (새로 넣음, 갱신, 지움)"""
+    cur.execute("""SELECT id, metric, basis, segment, period_label, source_accession FROM guidance
+                   WHERE cik = %s AND extractor LIKE 'rule:%%'""", (cik,))
+    old = {(cik, m, b, sg, pl, acc): gid for gid, m, b, sg, pl, acc in cur.fetchall()}
+    new_keys = set()
+    added = updated = 0
     for r in rows:
-        cur.execute(
-            """INSERT INTO guidance (cik, metric, basis, segment, period_label, period_start, period_end, value_type,
-                                     value_low, value_high, value_point, unit, quote, source_accession,
-                                     source_document_id, announced_at, extractor, confidence)
-               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-               ON CONFLICT DO NOTHING""",
-            (r.cik, r.metric, r.basis, r.segment, r.period_label, r.period_start, r.period_end, r.value_type,
-             r.value_low, r.value_high, r.value_point, r.unit, r.quote, r.source_accession, r.source_document_id,
-             r.announced_at, EXTRACTOR, r.confidence))
+        k = r.key()
+        if k in new_keys:
+            continue
+        new_keys.add(k)
+        vals = (r.period_start, r.period_end, r.value_type, r.value_low, r.value_high, r.value_point, r.unit,
+                r.quote, r.source_document_id, r.announced_at, EXTRACTOR, r.confidence)
+        if k in old:
+            cur.execute("""UPDATE guidance SET period_start=%s, period_end=%s, value_type=%s, value_low=%s,
+                                  value_high=%s, value_point=%s, unit=%s,
+                                  source_chunk_id = CASE WHEN quote = %s THEN source_chunk_id END,
+                                  quote=%s, source_document_id=%s, announced_at=%s, extractor=%s, confidence=%s
+                           WHERE id = %s""",
+                        vals[:7] + (r.quote,) + vals[7:] + (old[k],))
+            updated += 1
+        else:
+            cur.execute(
+                """INSERT INTO guidance (cik, metric, basis, segment, period_label, period_start, period_end,
+                                         value_type, value_low, value_high, value_point, unit, quote, source_accession,
+                                         source_document_id, announced_at, extractor, confidence)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                (r.cik, r.metric, r.basis, r.segment, r.period_label, r.period_start, r.period_end, r.value_type,
+                 r.value_low, r.value_high, r.value_point, r.unit, r.quote, r.source_accession,
+                 r.source_document_id, r.announced_at, EXTRACTOR, r.confidence))
+            added += 1
+    gone = [gid for k, gid in old.items() if k not in new_keys]
+    if gone:
+        cur.execute("DELETE FROM guidance WHERE id = ANY(%s)", (gone,))
+    return added, updated, len(gone)
 
 
 def _fmt(r: Row) -> str:
@@ -267,12 +294,14 @@ def main(argv: list[str] | None = None) -> int:
         for i, (cik, ticker, name) in enumerate(tg, 1):
             rows = extract_company(cur, cik, stats)
             results.append((ticker, name, rows))
+            wrote = ""
             if not a.dry_run:
-                write(cur, cik, rows)
+                n_add, n_upd, n_del = write(cur, cik, rows)
                 conn.commit()
+                wrote = f"  (신규 {n_add}, 유지·갱신 {n_upd}, 삭제 {n_del})"
             by = Counter(r.period_label[:6] for r in rows)
             print(f"[{i}/{len(tg)}] {ticker:6} guidance={len(rows):3}  " +
-                  " ".join(f"{k}:{v}" for k, v in sorted(by.items())))
+                  " ".join(f"{k}:{v}" for k, v in sorted(by.items())) + wrote)
         if a.dry_run:
             conn.rollback()
     print(f"\n문서 {stats.docs}개, 추출 {stats.extracted}건 → {'(시험) ' if a.dry_run else ''}적재 {stats.kept}건 | "

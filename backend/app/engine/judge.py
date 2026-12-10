@@ -18,7 +18,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
@@ -48,6 +48,7 @@ class Guidance:
     unit: str
     announced_at: date
     quote: str
+    source_chunk_id: int | None = None
 
     @property
     def fy(self) -> int:
@@ -82,6 +83,7 @@ class Verdict:
     progress_pct: float | None
     actual_value: float | None      # 검토표용 (테이블에는 actual_id로 남는다)
     note: str
+    evidence: list[int] = field(default_factory=list)   # 근거 문단: B가 연결한 guidance.source_chunk_id
 
 
 def _at_fye(e: date, fye: str | None) -> bool:
@@ -187,7 +189,8 @@ def judge(g: Guidance, act: Actuals, today: date) -> Verdict:
 
 def load(cur, cik: str) -> tuple[list[Guidance], Actuals]:
     cur.execute("""SELECT id, cik, metric, basis, segment, period_label, period_end, value_type,
-                          value_low::float, value_high::float, value_point::float, unit, announced_at, quote
+                          value_low::float, value_high::float, value_point::float, unit, announced_at, quote,
+                          source_chunk_id
                    FROM guidance WHERE cik = %s AND status = 'active' AND value_type <> 'qualitative'
                    ORDER BY announced_at, id""", (cik,))
     gs = [Guidance(*r) for r in cur.fetchall()]
@@ -202,18 +205,22 @@ def write(cur, vs: list[Verdict]) -> int:
     """현재 판정과 다르면 이전 것을 is_current = FALSE로 남기고 새로 넣는다."""
     changed = 0
     for v in vs:
-        cur.execute("""SELECT status, actual_id, progress_pct::float FROM verdict
+        cur.execute("""SELECT status, actual_id, progress_pct::float, evidence_chunk_ids FROM verdict
                        WHERE guidance_id = %s AND is_current""", (v.guidance_id,))
         cur_row = cur.fetchone()
         if cur_row and cur_row[0] == v.status and cur_row[1] == v.actual_id and \
                 (cur_row[2] or None) == (v.progress_pct or None):
+            if list(cur_row[3] or []) != v.evidence:        # 근거 문단만 새로 연결된 경우: 이력 없이 채운다
+                cur.execute("UPDATE verdict SET evidence_chunk_ids = %s WHERE guidance_id = %s AND is_current",
+                            (v.evidence, v.guidance_id))
+                changed += 1
             continue
         cur.execute("UPDATE verdict SET is_current = FALSE WHERE guidance_id = %s AND is_current", (v.guidance_id,))
         cur.execute("""INSERT INTO verdict (guidance_id, actual_id, status, distance_grade, surprise_pct, progress_pct,
-                                            rule_version, is_current)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, TRUE)""",
+                                            evidence_chunk_ids, rule_version, is_current)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, TRUE)""",
                     (v.guidance_id, v.actual_id, v.status, v.distance_grade, v.surprise_pct, v.progress_pct,
-                     RULE_VERSION))
+                     v.evidence, RULE_VERSION))
         changed += 1
     return changed
 
@@ -275,7 +282,11 @@ def main(argv: list[str] | None = None) -> int:
     with conn, conn.cursor() as cur:
         for i, (cik, ticker, _name) in enumerate(targets(cur, a.featured, a.tickers, a.all_service), 1):
             gs, act = load(cur, cik)
-            pairs = [(gd, judge(gd, act, a.as_of)) for gd in gs]
+            pairs = []
+            for gd in gs:
+                v = judge(gd, act, a.as_of)
+                v.evidence = [gd.source_chunk_id] if gd.source_chunk_id else []
+                pairs.append((gd, v))
             results.append((ticker, pairs))
             c = Counter(v.status for _, v in pairs)
             total.update(c)
