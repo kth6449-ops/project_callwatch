@@ -50,11 +50,11 @@ def build_prompt(question: str, ticker: str, hits: list[dict]) -> str:
     return f"종목: {ticker.upper()}\n질문: {question}\n\n[자료]\n" + "\n\n".join(blocks)
 
 
-def generate(prompt: str) -> str:
+def generate(prompt: str, model: str = GEN_MODEL) -> str:
     for attempt in range(MAX_RETRIES):
         try:
             res = _client.models.generate_content(
-                model=GEN_MODEL,
+                model=model,
                 contents=prompt,
                 config=types.GenerateContentConfig(system_instruction=SYSTEM, temperature=0.1),
             )
