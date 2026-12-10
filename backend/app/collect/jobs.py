@@ -200,7 +200,7 @@ def _store_document(cur, accession: str, doc: dict, raw: bytes, res: CompanyResu
         # SEC 원문은 accession 단위로 바뀌지 않는다. 내용이 달라졌다면 덮어쓰지 않는다:
         # B가 만든 청크·임베딩이 기존 text의 글자 위치를 가리키기 때문이다.
         res.documents_changed += 1
-        return None
+        return det                                      # 원문은 그대로 두되, 등급 판정에는 새 원문의 탐지 결과를 쓴다
     if row and row[1] == sha:
         res.documents_unchanged += 1
         cur.execute("SELECT 1 FROM document_section WHERE document_id = %s LIMIT 1", (row[0],))
@@ -355,8 +355,8 @@ def ingest_company(conn, sec: SecClient, ticker: str, since: str, max_8k: int = 
         status, reason = _service_status(filer_type(rows), has_xbrl, res.grade)
         if not earnings and sec.offline:
             status, reason = "pending", "오프라인 실행 — 캐시에 공시 없음"
-        if earnings_missing and res.grade in ("N", "X"):
-            # 첨부를 다 받지 못한 채 '가이던스 없음'으로 판정되면 기존 등급을 유지한다
+        if (earnings_missing or res.documents_changed) and res.grade in ("N", "X"):
+            # 첨부를 다 받지 못했거나 원문이 달라진 채 '가이던스 없음'으로 판정되면 기존 등급을 유지한다 (R-019)
             res.grade_kept = True
             cur.execute("UPDATE company SET has_xbrl = COALESCE(%s, has_xbrl), updated_at = now() WHERE cik = %s",
                         (has_xbrl, cik))

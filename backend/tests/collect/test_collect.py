@@ -475,16 +475,23 @@ def test_pipeline_periodic_other_8k_backfill_and_prices(tmp_path):
                                WHERE d.accession = %s AND s.section = 'outlook'""", (ACC,))
                 assert cur.fetchone()[0] == 1
 
-            # 이미 저장된 원문의 내용이 달라져도 덮어쓰지 않는다 (B의 청크 위치 보호)
+            # 이미 저장된 원문의 내용이 달라져도 덮어쓰지 않는다 (B의 청크 위치 보호).
+            # 모든 원문이 달라져도 회사 등급·서비스 상태는 내려가지 않는다 (R-019)
             with conn.cursor() as cur:
+                cur.execute("SELECT guidance_grade, service_status FROM company WHERE cik=%s", (CIK,))
+                grade0 = cur.fetchone()
                 cur.execute("SELECT id, text FROM raw_document WHERE accession=%s ORDER BY id LIMIT 1", (ACC,))
                 doc_id, text0 = cur.fetchone()
-                cur.execute("UPDATE raw_document SET sha256 = repeat('0', 64) WHERE id=%s", (doc_id,))
+                cur.execute("""UPDATE raw_document SET sha256 = repeat('0', 64)
+                               WHERE accession IN (SELECT accession FROM filing WHERE cik=%s)""", (CIK,))
             _, res3 = pipeline.run(conn, sec, ["TSTX"], since="2026-01-01", log=lambda *_: None)
             assert res3[0].documents_changed >= 1 and res3[0].documents_new == 0
+            assert res3[0].grade in ("A", "B")
             with conn.cursor() as cur:
                 cur.execute("SELECT text, sha256 FROM raw_document WHERE id=%s", (doc_id,))
                 assert cur.fetchone() == (text0, "0" * 64)
+                cur.execute("SELECT guidance_grade, service_status FROM company WHERE cik=%s", (CIK,))
+                assert cur.fetchone() == grade0 and grade0[0] in ("A", "B")
 
             # 주가: Yahoo 실패 → Stooq
             def fake(url):
