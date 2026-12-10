@@ -14,7 +14,7 @@
 | 파트 | 담당 | 브랜치 | 지금 하는 일 | 막힌 것 | 갱신 |
 |---|---|---|---|---|---|
 | A 데이터 수집·저장 | 송수원 | `feat/collect` | A 코드 PR #4(`feat/collect`): 스키마 001~003, 수집기, 종목 목록, 정기 수집, 기획서 07장 소스(10-K/10-Q 본문 구간, 8-K 7.01·8.01, 주가). Codex 리뷰 반영(12-06). Supabase에 주요 8종목 2년·S&P 500 경량 적재 | 정기 수집은 R-009 필요 | 12-06 |
-| B AI 추출·검색 | Graham | `feat/embedding` | 2·3·4단계 완료·main 병합(PR #10). 5단계: 평가 세트 20문항(`eval/eval_set.jsonl`) 병합, `eval.py` 기준 결과 Hit@5 0.85·MRR 0.650(커밋 전) | 다음: `eval.py` 커밋·PR, 6단계 RAG | 12-10 |
+| B AI 추출·검색 | Graham | `feat/embedding` | 1~6단계 완료. RAG(`rag.py`, gemini-3.8-flash, 최근 6개월, 전망 질문 outlook 우선) 병합. 최근 공시 5,235문단 추가·임베딩(총 23,697), 가이던스 근거 연결 191건(PR #17). 평가 Hit@5 0.90·MRR 0.817 | 다음: 6.5 질의응답 API(D와) | 12-10 |
 | C 판정·리스크 | 미정 | `feat/engine` | | | |
 | D 서비스·UI | 미정 | `feat/api`, `feat/web` | | | |
 
@@ -22,23 +22,25 @@
 
 | ID | 날짜 | 요청 → 받는 쪽 | 내용 | 필요 시점 | 상태 |
 |---|---|---|---|---|---|
+| R-022 | 12-10 | B → C (사후 공유) | `guidance.source_chunk_id`를 B가 채움(191건, `python -m app.pipeline.link_guidance`). B가 쓰는 `guidance` 열은 이것 하나. C가 가이던스를 다시 적재하면(rule 행 삭제 후 재삽입) 연결이 사라지므로 적재 뒤 위 명령을 실행하거나 B에 알려 주기. B는 데모 전 LLM 추출을 하지 않는다(G-1은 C 규칙 추출로 확정) | C 재적재 때 | 공유 |
+| R-021 | 12-10 | B → A (알림) | DB 용량: 358MB → 406MB(문단 5,235개 추가). 문단 1개 ≈ 10KB. 문단 없는 문서가 아직 약 290건(약 30,000문단, 300MB)이라 전부 넣으면 무료 한도 500MB 초과. B는 주요 종목 8-K + 최근 6개월 10-Q·10-K만 넣었다. 정기 수집 뒤 문단화 범위(R-015)를 정할 때 용량을 함께 볼 것 | 데모 전 | 알림 |
 | R-020 | 12-10 | B → A | 마이그레이션 번호: 004는 B가 사용(`004_search_iterative_scan.sql`, 적용 완료). A의 다음 마이그레이션은 005부터. 같은 번호를 두 파일이 쓰면 `migrate`가 멈춘다 | 다음 마이그레이션 전 | 열림 |
-| R-019 | 12-10 | B → A (긴급) | **정기 수집 후 주요 종목이 `limited`로 강등됨.** SEC 403 해결 뒤 main 수집(run 48326134164, 12-09 14:37 UTC)에서 주요 8종목 모두 `grade=N`, `changed=16~25`, `sections=0`. `jobs.py` `_store_document`는 저장된 원문과 sha256이 다르면(`changed`) 덮어쓰지 않고 `None`을 돌려준다. 그러면 `grades`가 비어 `res.grade = "N"`이 되고, 끝에서 `company`를 `guidance_grade='N'`, `service_status='limited'`로 덮어쓴다. 확인: NVDA·AMZN·WMT·PG 모두 `limited`, 사유 "숫자 가이던스 없음". 문단·임베딩(18,462개)은 그대로다. 제안: ① `changed`일 때도 새 원문으로 `detect()`한 결과를 돌려주거나 기존 `raw_document.guidance_grade`를 쓰기 ② 등급을 하나도 얻지 못하면 기존 등급 유지(`earnings_missing`과 같게) ③ 원문 sha가 왜 바뀌었는지 확인(SEC 응답 압축·헤더 차이 등) ④ 고친 뒤 featured 재실행으로 상태 복구 | 다음 정기 수집(12-10 목 07:17 KST) 전. 못 고치면 schedule 잠시 끄기 | 열림 |
+| R-019 | 12-10 | B → A (긴급) | **정기 수집 후 주요 종목이 `limited`로 강등됨.** SEC 403 해결 뒤 main 수집(run 48326134164, 12-09 14:37 UTC)에서 주요 8종목 모두 `grade=N`, `changed=16~25`, `sections=0`. `jobs.py` `_store_document`는 저장된 원문과 sha256이 다르면(`changed`) 덮어쓰지 않고 `None`을 돌려준다. 그러면 `grades`가 비어 `res.grade = "N"`이 되고, 끝에서 `company`를 `guidance_grade='N'`, `service_status='limited'`로 덮어쓴다. 확인: NVDA·AMZN·WMT·PG 모두 `limited`, 사유 "숫자 가이던스 없음". 문단·임베딩(18,462개)은 그대로다. 제안: ① `changed`일 때도 새 원문으로 `detect()`한 결과를 돌려주거나 기존 `raw_document.guidance_grade`를 쓰기 ② 등급을 하나도 얻지 못하면 기존 등급 유지(`earnings_missing`과 같게) ③ 원문 sha가 왜 바뀌었는지 확인(SEC 응답 압축·헤더 차이 등) ④ 고친 뒤 featured 재실행으로 상태 복구 | 다음 정기 수집(12-10 목 07:17 KST) 전. 못 고치면 schedule 잠시 끄기 | 완료 (12-10): PR #12 병합 후 featured 재수집, 8종목 A·B / service 복구 확인 |
 | R-018 | 12-09 | B → A | `text_hash`는 아직 비어 있다(B는 `embedding`·`embed_model`·`embedded_at`만 채움). R-002의 NOT NULL 전환 전에 기존 행 값을 누가 채울지 정하기. B 제안: A가 마이그레이션에서 `md5(text)`로 일괄 채움 | NOT NULL 전환 전 | 열림 |
 | R-017 | 12-09 | B → A | DB 비밀번호 교체: `DATABASE_URL`(관리자 계정)이 채팅에 노출됨. 데모 후 교체하고 GitHub Actions Secret `DATABASE_URL`도 함께 갱신. 새 주소는 개인 메시지로 | 데모 후 | 열림 |
 | R-016 | 12-09 | B → A | Supabase 대시보드 재초대: 초대 수락 후에도 Graham 대시보드(GitHub 로그인)에 프로젝트가 보이지 않음. Team 화면에서 상태(멤버/Pending)와 초대 이메일 확인 후, Graham의 Account preferences 이메일로 재초대. 역할 Developer | 12-10 | 완료 (12-10): 송수원 확인, Graham 대시보드에서 프로젝트 열림 |
-| R-015 | 12-09 | B → A | 새 공시의 문단 생성 경로: A 정기 수집(`jobs.py`)은 `raw_document`·`document_section`만 만들고 `document_chunk`는 만들지 않는다. 새 공시는 B가 문단을 나누고(1단계, 미완성) 임베딩(`store.py`)해야 검색된다. 확인할 것: ① A가 11-29에 문단을 만든 코드가 남아 있는지(있으면 B가 이어받기) ② 정기 수집 뒤 B 단계(문단 생성 → `python -m app.pipeline.store --all`)를 `collect.yml`에 붙일지. 붙이면 Actions Secret `GEMINI_API_KEY` 필요 | 다음 정기 수집(월 07:17) 전 | 열림 |
+| R-015 | 12-09 | B → A | 새 공시의 문단 생성 경로: A 정기 수집(`jobs.py`)은 `raw_document`·`document_section`만 만들고 `document_chunk`는 만들지 않는다. 새 공시는 B가 문단을 나누고(1단계, 미완성) 임베딩(`store.py`)해야 검색된다. 확인할 것: ① A가 11-29에 문단을 만든 코드가 남아 있는지(있으면 B가 이어받기) ② 정기 수집 뒤 B 단계(문단 생성 → `python -m app.pipeline.store --all`)를 `collect.yml`에 붙일지. 붙이면 Actions Secret `GEMINI_API_KEY` 필요 | 다음 정기 수집(월 07:17) 전 | 진행 (12-10): B `chunk.py` 완성. 주요 종목 8-K 전부와 최근 6개월 10-Q·10-K를 문단화·임베딩(5,235개). 정기 수집에 붙이는 것은 데모 후(용량, R-021) |
 | R-014 | 12-09 | B → A | 검색 함수 재생성 주의: 004는 함수에 설정만 붙인다. 이후 마이그레이션에서 `match_chunks`·`hybrid_search`를 `CREATE OR REPLACE`로 다시 만들면 설정이 사라진다. 다시 만들 일이 있으면 B와 먼저 협의하거나 함수 정의에 `SET hnsw.iterative_scan = 'strict_order'`를 포함 | 상시 | 열림 |
 | R-013 | 12-09 | B → A | 구간 분류 오류: `section = 'outlook'`에 전망이 아닌 문단이 섞임. 예) MAR 0001048286-26-000005 면책 문구(forward-looking statements), KKR 분기 보도자료의 "전년 대비 N% 증가" 과거 실적. B가 `outlook`만 골라 검색해도 잡음이 들어온다. 면책 문구는 `other`, 과거 실적은 `results`로 | B 5·6단계 전 | 열림 |
 | R-012 | 12-09 | B → A (알림) | `match_chunks`·`hybrid_search`의 종목 필터 누락: HNSW가 전체에서 후보 40개(`ef_search`)를 먼저 뽑고 cik로 거르기 때문에 5개를 요청해도 적게 나온다(NVDA 한국어 질문 2개). 종목이 늘수록 0개가 된다. `hnsw.iterative_scan = strict_order`로 5개 확인. B가 마이그레이션 004로 두 함수에 설정을 붙인다. 적용 전 A에 공유 | 12-10 | 완료 (12-10): 마이그레이션 004 적용(`3cc080e`). 두 함수 `proconfig`에 `hnsw.iterative_scan=strict_order` 확인, NVDA 질문 5개. Supabase `postgres`는 superuser가 아니어서 pgvector를 먼저 불러야(`SELECT '[1,2,3]'::vector`) `ALTER FUNCTION ... SET`이 허용됨 |
 | R-011 | 12-06 | A → B | 검색 함수 소유: `match_chunks`·`hybrid_search`는 A가 002/003에 미리 만들어 둔 것. 검색 로직은 B 범위이므로 B가 고칠 때 새 마이그레이션으로 가져가면 됨. A는 벡터 열·인덱스·`document_section`까지만 책임 | B 4단계 전 | 진행 (12-09): 4단계에서 `match_chunks`의 종목 필터 버그 발견. B가 마이그레이션 004로 가져가 고친다(R-012). 완료 (12-10) |
-| R-010 | 12-06 | A → B·C | 실적 지표 이름: `actual.metric`은 `eps`(희석 EPS)로 저장 중. 3.2 제안의 `eps_diluted`와 하나로 맞추기. 나머지 이름은 3.2 예시와 같음 | B 가이던스 추출 전 | 열림. B 권고: 이미 저장 중인 `eps`로 통일하고 3.2를 고친다 |
+| R-010 | 12-06 | A → B·C | 실적 지표 이름: `actual.metric`은 `eps`(희석 EPS)로 저장 중. 3.2 제안의 `eps_diluted`와 하나로 맞추기. 나머지 이름은 3.2 예시와 같음 | B 가이던스 추출 전 | 완료 (12-10): C가 12-10 양식으로 `actual.metric`과 같은 이름 사용 (PR #13) |
 | R-009 | 12-06 | A → 저장소 관리자 | Actions Secrets 등록: `DATABASE_URL`(Supabase Session pooler), `SEC_USER_AGENT`. 정기 수집(`collect.yml`)에 필요 | 12-08 | 완료 (12-09): Graham이 `DATABASE_URL`, `SEC_USER_AGENT` 등록. 12-10: SEC가 403("Undeclared Automated Tool")으로 거절 → 송수원 요청으로 `SEC_USER_AGENT`를 A 담당자 연락처 값으로 갱신(12-09 14:36 UTC). main 수집 재실행 성공. 단, 결과 등급 문제는 R-019 |
 | R-008 | 12-06 | A → B | 문단 분할은 B 범위로 정리. A는 원문(`raw_document`)과 구간 위치(`document_section`)까지 넘긴다. 11-29에 A가 미리 만든 문단 18,462개(임베딩 없음)를 비울지, B 결과와 비교용으로 둘지 결정. B 1단계 실습용 실제 문서는 `raw_document`에서 바로 꺼내 쓸 수 있음(NVDA 8-K 등) | B 3단계 전 | 완료 (12-09): 기존 문단 유지하고 임베딩. 결정 기록 참고 |
 | R-001 | 12-05 | B → A | Supabase 접속 정보(`DATABASE_URL`) 공유. 저장소에 올리지 말고 개인 메시지로 전달 | B 3단계 전 (12-06) | 완료 (12-09): B가 `backend/scripts/check_db.py`로 접속 확인 (PostgreSQL 17.12, pgvector 0.8.2) |
 | R-002 | 12-05 | B → A | `document_chunk` 테이블과 pgvector 확장 생성. 제안 스키마는 3.1 | 12-06 | 완료 (12-09 B 확인): 테이블·768차원·`text_hash`·HNSW 인덱스가 003으로 반영됨. `text_hash` NOT NULL 전환은 R-008 결정 후 |
 | R-003 | 12-05 | B → A | B가 `collect/edgar.py`에 실적 보도자료 수집 임시 구현을 먼저 만든다. A가 정식 구현으로 교체 | 알림 | 완료 (12-06): A 정식 구현을 `feat/collect`로 올림. B 2.5단계는 `raw_document`·`document_section`을 읽으면 됨 |
-| R-004 | 12-05 | B → C | `guidance` 테이블 형식 합의(지표 이름 목록, 기간 표기). 제안은 3.2 | B 가이던스 추출 전 | 열림 |
+| R-004 | 12-05 | B → C | `guidance` 테이블 형식 합의(지표 이름 목록, 기간 표기). 제안은 3.2 | B 가이던스 추출 전 | 완료 (12-10): C가 G-1 적재에서 양식 확정(지표명 = actual, 기간 FY2027Q1, basis gaap/non_gaap/unknown, USD 원단위) |
 | R-005 | 12-05 | B → D | `/search`, `/ask` 응답 JSON 합의. 제안은 3.3 | B 6.5단계 전 | 열림. B 제안 갱신(12-09): 3.3에 결과 없음 응답(`service_status`, `reason`)과 `similarity` 추가 |
 | R-006 | 12-05 | Graham → 전원 | main을 받아 각자 파트 브랜치를 만들고, `.env.example`을 `.env`로 복사 | 즉시 | 열림 |
 | R-007 | 12-06 | B → 전원 | 평가 세트 정답 달기 분담 검토: 질문 20개와 정답 문단을 1인당 5개씩. 기획서의 판정 20건은 C와 겹침 | B 5단계 전 | 완료 (12-10): 시간 부족으로 B가 혼자 20문항 작성 |
@@ -142,6 +144,10 @@ POST /ask  { "question": "...", "ticker": "AAPL" }
 | 12-09 | 검색 결과가 없으면 `company.service_status`·`service_reason`을 안내 | Graham | A가 상태별 이유 문구를 이미 저장해 둠 |
 | 12-10 | Actions Secret `SEC_USER_AGENT`를 A 담당자 연락처 값으로 변경 | Graham (송수원 요청) | SEC 403 해결. 값은 Secret에만 두고 저장소 파일에는 적지 않는다 |
 | 12-10 | 마이그레이션 004 적용. 파일 첫 줄에서 pgvector를 불러온 뒤 함수 설정 | Graham | 공용 DB 권한(superuser 아님) 때문. R-012 |
+| 12-10 | RAG 기본 검색 범위 최근 6개월(`--all-dates`로 끔) | Graham | eval MRR 0.650 → 0.817. 3개월은 직전 분기 공시가 잘려 오히려 낮음 |
+| 12-10 | RAG 생성 모델 `gemini-3.8-flash`. 전망 질문이면 outlook 상위 2개를 앞에 둠 | Graham | 가이던스 MRR 0.909 → 0.955 |
+| 12-10 | B 가이던스 범위: LLM 추출은 하지 않고 근거 문단 연결(`source_chunk_id`)만. 추출은 C 규칙(G-1) | Graham | 서비스에서 검색·근거로 보여 줄 수 있으면 충분. C에는 사후 공유(R-022) |
+| 12-10 | 문단 없는 문서는 주요 종목 8-K 전부 + 최근 6개월 10-Q·10-K만 문단화 | Graham | 전부 넣으면 DB 무료 한도 초과(R-021) |
 | 12-10 | 평가 세트(R-007)는 B가 혼자 작성. 정답은 벡터 검색이 아니라 "공시 번호 + 답 문구"로 지정하고 스크립트가 문단 ID를 찾는다 | Graham | 시간 부족. 문단이 다시 나뉘면 `python -m eval.build_eval_set` 재실행 |
 
 ## 6. 작업 재개 메모
@@ -196,37 +202,30 @@ POST /ask  { "question": "...", "ticker": "AAPL" }
 참고: `search.py` 실행 순서는 `python -m app.pipeline.search 종목 "질문"`. 출력은 문단 앞 200자만 보여 준다(데이터는 전체).
 
 | 3 | B 코드 PR #10 (2~4단계 + 004) | main 병합 | - |
-| 4 | 평가 세트 20문항 (`eval/build_eval_set.py`, `eval/eval_set.jsonl`) | 8종목, 가이던스 11·실적 6·발언/전략 3, 한국어 15·영어 5 | `a6e18e3` |
-| 5 | 적중률 측정 `pipeline/eval.py` | 기본 Hit@5 0.85, MRR 0.650. 결과 `eval/results/20261210_0014_baseline.json` | **커밋 안 함** |
+| 4 | 평가 세트 20문항 | 8종목, 가이던스 11·실적 6·발언/전략 3, 한국어 15·영어 5 | PR #14 |
+| 5 | 적중률 `eval.py`, 검색 기간 필터 `since` | 전체 MRR 0.650, 최근 6개월 0.817 (3개월 0.675, 12개월 0.721) | PR #14 |
+| 6 | RAG `rag.py` | 근거 번호 답변. NVDA·WMT·AMZN·META·CRM 시험 통과 | PR #15 |
+| 7 | 문단 분할 `chunk.py` | 주요 종목 8-K + 최근 6개월 10-Q·10-K 5,235문단, 임베딩 3분 50초. DB 406MB | PR #17 |
+| 8 | 근거 연결 `link_guidance.py` | `guidance.source_chunk_id` 191/191 | PR #17 |
 
-**5단계 결과에서 본 것**
+**평가 (최근 6개월, 10-Q 추가 후)**: Hit@5 0.90, MRR 0.817. 가이던스 MRR 0.909(RAG의 outlook 우선 적용 시 0.955), 실적 0.556. 못 찾는 q13·q15는 같은 공시 안 비슷한 문단에 밀리는 문제.
 
-| 구분 | Hit@5 | MRR |
-|---|---|---|
-| 전체 | 0.85 | 0.650 |
-| 가이던스 11 | 0.91 | 0.659 |
-| 실적 6 | 0.67 | 0.458 |
-| 한국어 15 / 영어 5 | 0.87 / 0.80 | 0.633 / 0.700 |
+**명령 모음** (`backend/`에서)
 
-- `--sections outlook`이면 가이던스 MRR 0.659 → 0.758, 대신 실적·발언은 0. → RAG에서 질문 유형별로 구간 선택
-- 놓친 q09·q13·q15, 4위 q03: 지난해 같은 분기나 같은 공시의 비슷한 문단이 위로 온다 → 최신 공시 우선 필요
+- 질의응답: `python -m app.pipeline.rag NVDA "다음 분기 매출 가이던스는?"` (`--all-dates`)
+- 평가: `python -m app.pipeline.eval --since-months 6 --label 이름`
+- 새 문단: `python -m app.pipeline.chunk --featured --forms 8-K --dry-run` → 실행 → `python -m app.pipeline.store --all`
+- 근거 연결: `python -m app.pipeline.link_guidance` (C 재적재 후)
 
-**다시 시작할 곳 (12-11): eval.py 커밋 → 최신 공시 우선 결정 → 6단계 RAG**
+**다시 시작할 곳: PR #17 병합 → 6.5단계 질의응답 API**
 
-1. `feat/embedding`에서 `backend/app/pipeline/eval.py`, `backend/eval/results/20261210_0014_baseline.json` 커밋·push → 새 PR (PR #10은 이미 병합됨). `chunk.py`는 넣지 않는다
-2. 최신 공시 우선 방법 결정: A `p_since`로 최근 N개월(권고, 끌 수 있게) / B LLM에 날짜를 주고 판단. A라면 기간별로 eval을 돌려 비교 (`search()`에 since 인자 추가 필요)
-3. 6단계 `pipeline/rag.py`: 검색 문단 + 근거 번호를 붙인 답변 (Gemini Flash)
-
-**그다음**
-
-- 새 공시 처리(R-015): A 답을 받고 1단계 `chunk.py`를 `document_section` 기준으로 완성할지 결정
+1. PR #17 병합 (C 리뷰어 지정됨. 데이터는 이미 DB에 반영)
+2. 6.5단계: D와 `POST /ask` 응답 모양 합의(3.3). `rag.answer()` 반환값(answer, sources[n, chunk_id, accession, filed_at, section, similarity, text], cited, model, since)을 그대로 쓰는 안
+3. 시간이 남으면 7단계: Flash vs Flash-Lite 답변 비교
 
 **Graham이 결정할 것**
 
 | 무엇 | 선택지 | 언제 |
 |---|---|---|
-| 새 공시 문단 생성(R-015) | A 기존 코드 이어받기 / B `chunk.py` 완성 / 정기 수집에 붙이기 | 다음 정기 수집 전 |
-| 최신 공시 우선 | `p_since` 날짜 필터 / 6단계에서 LLM이 날짜로 판단 | 6단계 전 |
-| 중복 문단 처리 | 공시당 1개 / 그대로 | 5단계 결과 보고 |
-| R-010 지표 이름 | `eps`(권고) / `eps_diluted` | 가이던스 추출 전 |
-| R-007 평가 세트 분담 | 팀과 나눔 / 혼자 | 5단계 전 |
+| 질의응답 API를 누가 만들지 | B가 `api/routes/ask.py` 작성 / D에 `answer()`만 넘김 | 6.5단계 전 |
+| 중복 문단 처리 | 공시당 1개 / 그대로 | 시간 남으면 |
