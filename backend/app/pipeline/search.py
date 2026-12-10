@@ -39,14 +39,16 @@ def search(question: str, ticker: str, k: int = TOP_K, sections: list[str] | Non
         if cik is None:
             raise ValueError(f"{ticker}: 종목을 찾을 수 없습니다")
         rows = conn.execute(
-            "select m.id, m.accession, m.section, m.similarity, m.text, f.filed_at "
+            "select m.id, m.accession, m.section, m.similarity, m.text, f.filed_at, rd.url "
             "from match_chunks(%s::vector, %s, %s, %s, %s) m "
             "join filing f on f.accession = m.accession "
+            "join document_chunk dc on dc.id = m.id "
+            "join raw_document rd on rd.id = dc.document_id "
             "order by m.similarity desc",
             (qvec, cik, k, sections, since),                  # 빈칸 C
         ).fetchall()
     return [
-        {"id": r[0], "accession": r[1], "section": r[2], "similarity": r[3], "text": r[4], "filed_at": r[5]}
+        {"id": r[0], "accession": r[1], "section": r[2], "similarity": r[3], "text": r[4], "filed_at": r[5], "url": r[6]}
         for r in rows
     ]
 

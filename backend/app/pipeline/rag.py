@@ -107,7 +107,8 @@ def answer(question: str, ticker: str, k: int = TOP_K, since_months: int | None 
     text = generate(build_prompt(question, ticker, hits))
     sources = [
         {"n": n, "chunk_id": h["id"], "accession": h["accession"], "filed_at": h["filed_at"].isoformat(),
-         "section": h["section"], "similarity": round(h["similarity"], 3), "text": h["text"]}
+         "section": h["section"], "similarity": round(h["similarity"], 3), "text": h["text"],
+         "url": h["url"]}
         for n, h in enumerate(hits, 1)
     ]
     return {"question": question, "ticker": ticker.upper(), "answer": text, "sources": sources,
