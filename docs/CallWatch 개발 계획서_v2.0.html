@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CallWatch 개발 계획서 v2.0</title>
+<meta name="claude:search" content="CallWatch 팀 프로젝트의 개발 계획서 v2.0으로, 12월 9일 기준 작업별 진척 현황을 반영했다. 작업 목록마다 완료·부분 완료·미착수 상태와 근거를 표시하고, 파트별 진척률, 계획 대비 일정표, 결과 확인 관문 상태, 갱신된 리스크와 남은 기간의 회복 계획을 담았다. 왼쪽 고정 목차와 표 중심의 문서다.">
+<style>
+/* 개발 계획서 v1.1의 레이아웃과 색을 그대로 쓴다.
+   v2.0 추가: 진척 요약 카드, 파트별 진척 막대, 일정표 막대의 상태색(완료·부분·미착수), 상태 열.
+   상태색은 판정 상태색(ok·warn·bad·hold)을 재사용한다. */
+:root{
+  --bg:#f5f6f9; --surface:#ffffff; --ink:#151a26; --muted:#586173; --line:#dde1e9;
+  --accent:#2b3f9e; --accent-soft:#e8ebf8;
+  --ok:#17735a; --ok-bg:#e0f2eb; --warn:#8f5b00; --warn-bg:#fbeed3;
+  --bad:#b0302b; --bad-bg:#fae2e0; --hold:#586173; --hold-bg:#ebedf2;
+  --display:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --body:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#10131a; --surface:#181c26; --ink:#e8ebf2; --muted:#9ba4b6; --line:#2c3242;
+    --accent:#98a8ff; --accent-soft:#222a4a;
+    --ok:#62d1b0; --ok-bg:#12332a; --warn:#f0bd5e; --warn-bg:#3a2c0e;
+    --bad:#f28d87; --bad-bg:#3d1a18; --hold:#9ba4b6; --hold-bg:#262b38;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#10131a; --surface:#181c26; --ink:#e8ebf2; --muted:#9ba4b6; --line:#2c3242;
+  --accent:#98a8ff; --accent-soft:#222a4a;
+  --ok:#62d1b0; --ok-bg:#12332a; --warn:#f0bd5e; --warn-bg:#3a2c0e;
+  --bad:#f28d87; --bad-bg:#3d1a18; --hold:#9ba4b6; --hold-bg:#262b38;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.7}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{text-wrap:balance;margin:0}
+h1{font-family:var(--display);font-size:clamp(26px,3.8vw,38px);line-height:1.25;font-weight:700}
+h2{font-family:var(--display);font-size:24px;font-weight:700;line-height:1.35}
+h3{font-size:17px;font-weight:600}
+p{margin:0;max-width:none}
+ul,ol{margin:0;padding-left:20px;max-width:none}
+li+li{margin-top:4px}
+.mono{font-family:var(--mono);font-size:13px}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+
+.shell{max-width:1240px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;align-items:start}
+.side{position:sticky;top:0;max-height:100vh;overflow-y:auto;padding:28px 0 28px}
+.side .svc{font-family:var(--display);font-weight:700;font-size:15px;line-height:1.4;padding-bottom:14px;margin-bottom:12px;border-bottom:2px solid var(--ink)}
+.toc{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-width:none}
+.toc li{margin:0}
+.toc a{display:flex;gap:10px;align-items:baseline;padding:6px 10px;border-left:3px solid transparent;text-decoration:none;color:var(--muted);font-size:14.5px;line-height:1.45;border-radius:0 6px 6px 0}
+.toc a .n{font-family:var(--mono);font-size:12px;flex:none}
+.toc a:hover{color:var(--ink);background:var(--surface)}
+.toc a.on{color:var(--accent);border-left-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.toc .sub{list-style:none;margin:0;padding:0 0 4px 0;max-width:none}
+.toc .sub a{padding:3px 10px 3px 34px;font-size:13.5px}
+.main{padding:32px 0 72px;display:flex;flex-direction:column;gap:44px;min-width:0}
+@media (max-width:860px){
+  .shell{grid-template-columns:1fr;gap:0}
+  .side{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;max-height:none;border-bottom:1px solid var(--line)}
+  .side .svc{display:none}
+  .toc{flex-direction:row;overflow-x:auto;gap:4px}
+  .toc a{white-space:nowrap;border-left:0;border-radius:999px;padding:4px 10px}
+  .toc .sub{display:none}
+  html{scroll-padding-top:64px}
+}
+
+.dochead{display:flex;flex-direction:column;gap:16px;border-bottom:2px solid var(--ink);padding-bottom:24px}
+.meta{display:flex;flex-wrap:wrap;gap:8px 20px;font-family:var(--mono);font-size:13px;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:500}
+.lede{font-size:18px;color:var(--muted);max-width:none}
+
+section{display:flex;flex-direction:column;gap:16px}
+.sec-no{font-family:var(--mono);font-size:13px;color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.callout{border-left:4px solid var(--accent);background:var(--accent-soft);padding:14px 18px;border-radius:0 8px 8px 0}
+.callout.alert{border-left-color:var(--bad);background:var(--bad-bg)}
+.callout p{max-width:none}
+
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:13px;color:var(--muted);background:var(--bg);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.added td{background:var(--warn-bg)}
+
+.pill{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-bg)}
+.pill.warn{color:var(--warn);background:var(--warn-bg)}
+.pill.bad{color:var(--bad);background:var(--bad-bg)}
+.pill.hold{color:var(--hold);background:var(--hold-bg)}
+
+/* v2.0: 진척 요약 */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.kpi b{font-size:clamp(26px,3vw,32px);line-height:1.15;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13.5px;color:var(--muted)}
+.kpi.bad b{color:var(--bad)} .kpi.ok b{color:var(--ok)}
+.prog{display:flex;flex-direction:column;gap:14px}
+.prow{display:grid;grid-template-columns:150px minmax(0,1fr) 128px;gap:12px;align-items:center}
+.prow .nm{font-weight:600;font-size:14.5px}
+.prow .val{font-size:13.5px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.track{position:relative;height:14px;border-radius:999px;background:var(--hold-bg);overflow:hidden}
+.track i{position:absolute;left:0;top:0;bottom:0;display:block}
+.track .pl{background:var(--accent-soft);border-right:2px solid var(--accent)}
+.track .ac{background:var(--ok)}
+@media (max-width:560px){.prow{grid-template-columns:1fr}.prow .val{text-align:left}}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;border:1px solid var(--line);background:var(--bg)}
+
+/* 반일 단위 일정표 (v1.1) + 상태색 */
+.ganttbox{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:16px}
+.sched{display:grid;grid-template-columns:110px repeat(22,minmax(30px,1fr));gap:3px;align-items:stretch;min-width:900px;font-size:12.5px}
+.sched .hd{grid-column:span 2;text-align:center;font-size:12px;color:var(--muted);padding-bottom:2px;border-bottom:1px solid var(--line)}
+.sched .hd.now{color:var(--bad);border-bottom:2px solid var(--bad)}
+.sched .hd b{display:block;color:var(--ink);font-weight:600}
+.sched .nm{font-weight:600;display:flex;align-items:center}
+.sched .b{border:1px solid var(--line);background:var(--hold-bg);color:var(--muted);border-radius:5px;padding:5px 4px;text-align:center;line-height:1.3;display:flex;align-items:center;justify-content:center}
+.sched .b.sup{border-style:dashed}
+.sched .b.done{background:var(--ok-bg);border-color:var(--ok);color:var(--ink)}
+.sched .b.part{background:var(--warn-bg);border-color:var(--warn);color:var(--ink)}
+.sched .b.none{background:var(--bad-bg);border-color:var(--bad);color:var(--ink)}
+.sched .b.buf{background:transparent;border-color:var(--line)}
+.sched .b.all{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.part{border-top:3px solid var(--accent)}
+footer{border-top:1px solid var(--line);padding-top:20px;font-size:13.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="side">
+  <div class="svc">CallWatch<br>개발 계획서 v2.0</div>
+  <nav aria-label="목차"><ol class="toc" id="toc">
+    <li><a href="#overview"><span class="n">01</span>개요</a></li>
+    <li><a href="#progress"><span class="n">02</span>진척 현황 (12/9)</a>
+      <ol class="sub"><li><a href="#progress-part">파트별 진척</a></li><li><a href="#progress-done">완료 결과물</a></li></ol></li>
+    <li><a href="#scope"><span class="n">03</span>개발 범위</a></li>
+    <li><a href="#rnr"><span class="n">04</span>담당과 R&amp;R</a></li>
+    <li><a href="#wbs"><span class="n">05</span>작업 목록과 상태</a></li>
+    <li><a href="#schedule"><span class="n">06</span>일정</a>
+      <ol class="sub"><li><a href="#schedule-chart">계획 대비 일정표</a></li><li><a href="#schedule-recover">회복 계획 (12/10~12/13)</a></li></ol></li>
+    <li><a href="#gates"><span class="n">07</span>결과 확인 관문</a></li>
+    <li><a href="#risk"><span class="n">08</span>주요 경로와 리스크</a></li>
+    <li><a href="#rules"><span class="n">09</span>운영 규칙</a></li>
+    <li><a href="#decide"><span class="n">10</span>결정 필요 사항</a></li>
+    <li><a href="#history"><span class="n">11</span>변경 이력</a></li>
+  </ol></nav>
+</aside>
+<main class="main">
+<header class="dochead">
+  <div class="meta">
+    <span>문서ID <b>BSL-CW-DEV-001</b></span><span>버전 <b>v2.0</b></span><span>상태 <b>DRAFT</b> (진척 반영, 팀 확인 전)</span>
+    <span>최종변경코드 <b>CR-20261209-001</b></span><span>작성일 <b>2026-12-02</b></span><span>진척 기준일 <b>2026-12-09</b></span>
+  </div>
+  <h1>CallWatch 개발 계획서</h1>
+  <p class="lede">v1.1 계획에 12월 9일 기준 진척을 반영했다. 데이터 수집·저장과 임베딩은 계획보다 넓게 끝났지만, 가이던스 테이블이 비어 있어 판정·리스크 엔진과 화면이 시작되지 못했다. 남은 4일 안에 시연을 맞추려면 오늘 범위를 줄여야 한다. 제품의 목표와 아키텍처는 <a href="https://claude.ai/artifact/WbC188eT5CeTgrQhMMLisB">프로젝트 기획서 v2.0</a>을 따른다.</p>
+</header>
+
+<section id="overview">
+  <span class="sec-no">01</span>
+  <h2>개요</h2>
+  <div class="callout alert"><p><strong>12/9 기준 진척은 약 30%로, 계획(약 93%)보다 크게 늦다. 주요 경로의 출발점인 가이던스 데이터가 0건이라 C·D 파트 전체가 막혀 있다. 12/10 일일 점검에서 가이던스 적재 담당과 축소 범위를 정해야 12/12 통합에 맞출 수 있다.</strong></p></div>
+  <div class="tablebox"><table>
+    <thead><tr><th>항목</th><th>v1.1 계획</th><th>12/9 현황</th></tr></thead>
+    <tbody>
+      <tr><td>기간</td><td>2026-12-03(목) ~ 12-13(일), 주말 포함 11일</td><td>7일 경과, 남은 기간 12/10~12/13 4일</td></tr>
+      <tr><td>진행 원칙</td><td>백엔드·데이터 파이프라인 먼저, 결과 데이터 확인 후 UI</td><td>원칙 유지. 백엔드 중 데이터 층(A)과 임베딩(B-2)만 끝났고 판정 층(C)이 없어 UI 착수 불가</td></tr>
+      <tr><td>팀</td><td>송수원(A·C), 김태현(B), 이새미(D), Graham(PM)</td><td>변동 없음</td></tr>
+      <tr><td>작업량</td><td>약 22인일 (D-6 통합 포함)</td><td>완료 환산 약 6.5인일. 남은 약 15.5인일</td></tr>
+      <tr><td>완료 시점</td><td>12/10 오전 기능 완료, 12/12 통합·리허설, 12/13 예비·제출</td><td>기능 완료 시점 재설정 필요. 06장 회복 계획 참고</td></tr>
+    </tbody></table></div>
+  <p class="small muted">진척은 Supabase DB의 테이블 행 수, GitHub 저장소의 브랜치·PR·Actions 기록, 협업 보드(docs/COLLAB.md)로 확인했다. 저장소 밖에서 진행 중인 작업은 반영되지 않았으므로, C·D 파트는 12/10 일일 점검에서 실제 진행을 확인해 이 문서를 고친다.</p>
+</section>
+
+<section id="progress">
+  <span class="sec-no">02</span>
+  <h2>진척 현황 (12/9 기준)</h2>
+  <div class="kpis">
+    <div class="kpi bad"><b>약 30%</b><span>전체 진척 (인일 가중). 계획 약 93%</span></div>
+    <div class="kpi ok"><b>4 / 18</b><span>완료 작업. 부분 완료 3, 미착수 11</span></div>
+    <div class="kpi"><b>18,462</b><span>임베딩된 문단 (415개 종목)</span></div>
+    <div class="kpi bad"><b>0</b><span>가이던스·판정·점수 행 수</span></div>
+  </div>
+  <p class="small muted">진척률 계산: 작업별 소요(일)를 가중치로 쓰고, 완료는 100%, 부분 완료는 50%, 미착수는 0%로 셌다. 부분 완료를 50%로 본 것은 이 문서의 가정이다. 분모 22인일은 v1.1 작업 목록 기준이며 v2.0에서 추가한 G-1은 넣지 않았다.</p>
+
+  <h3 id="progress-part">파트별 진척</h3>
+  <div class="card prog" role="img" aria-label="파트별 계획 대비 진척 막대. A 75%, B 31%, C 0%, D 0%">
+    <div class="prow"><span class="nm">A 데이터 수집·저장</span><div class="track"><i class="pl" style="width:100%"></i><i class="ac" style="width:75%"></i></div><span class="val">75% / 계획 100%</span></div>
+    <div class="prow"><span class="nm">B AI 추출·검색</span><div class="track"><i class="pl" style="width:100%"></i><i class="ac" style="width:31%"></i></div><span class="val">31% / 계획 100%</span></div>
+    <div class="prow"><span class="nm">C 판정·리스크</span><div class="track"><i class="pl" style="width:100%"></i><i class="ac" style="width:0%"></i></div><span class="val">0% / 계획 100%</span></div>
+    <div class="prow"><span class="nm">D 서비스·UI</span><div class="track"><i class="pl" style="width:91%"></i><i class="ac" style="width:0%"></i></div><span class="val">0% / 계획 91%</span></div>
+  </div>
+  <div class="legend"><span><i style="background:var(--ok);border-color:var(--ok)"></i>실제 진척</span><span><i style="background:var(--accent-soft);border-color:var(--accent)"></i>12/9까지 계획된 양</span></div>
+
+  <h3 id="progress-done">완료 결과물과 확인 근거</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>결과물</th><th>수치</th><th>근거</th></tr></thead>
+    <tbody>
+      <tr><td>DB 스키마와 마이그레이션</td><td>001~003 적용, 테이블 20개</td><td><span class="mono">schema_migrations</span>, PR #4 병합(12/9)</td></tr>
+      <tr><td>벡터 테이블</td><td>768차원(Gemini), HNSW 코사인 인덱스</td><td>마이그레이션 003(12/6)</td></tr>
+      <tr><td>상장 종목과 서비스 구분</td><td>회사 7,988 · 티커 10,402. 서비스 415, 제한 85, 미조사 5,541, 제외 1,947</td><td><span class="mono">company.service_status</span></td></tr>
+      <tr><td>공시·원문·구간</td><td>공시 6,658 · 원문 3,894 · 구간 26,751</td><td><span class="mono">filing</span>, <span class="mono">raw_document</span>, <span class="mono">document_section</span></td></tr>
+      <tr><td>실적·주가</td><td>실적 91,142 · 주가 215,120</td><td><span class="mono">actual</span>, <span class="mono">price</span></td></tr>
+      <tr><td>문단 임베딩</td><td>18,462개 전부(계획은 주요 8종목 4,475개)</td><td><span class="mono">document_chunk.embedding</span>, B 커밋 c8fdb80(12/9)</td></tr>
+      <tr><td>벡터 검색</td><td>종목별 상위 5개, 한국어 질문 가능, 결과 없음 안내</td><td><span class="mono">pipeline/search.py</span>, 커밋 09878ff·87c73eb·f41f678</td></tr>
+      <tr><td>정기 수집 설정</td><td>월·목 07:17(KST) 예약, Secrets 등록</td><td><span class="mono">.github/workflows/collect.yml</span>. 예약 실행 기록은 아직 없음</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="scope">
+  <span class="sec-no">03</span>
+  <h2>개발 범위</h2>
+  <div class="tablebox"><table>
+    <thead><tr><th>구분</th><th>내용</th></tr></thead>
+    <tbody>
+      <tr><td><strong>기한 내 포함</strong></td><td>정규화 스키마와 벡터 테이블, 경영진 발언·전략 절 파서, 상장 종목 목록과 서비스 대상 판정, 주 1~2회 정기 수집, 임베딩과 벡터 검색 RAG, 전략 서술 요약, 경량 LLM 비교, 진행률 신호, 가이던스 수정 이력, 리스크 등급, 전 종목 검색, 모니터링 피드, 리스크 화면</td></tr>
+      <tr class="added"><td><strong>v2.0 추가 필요</strong></td><td><strong>가이던스 추출·적재 (G-1)</strong>. v1.1 작업 목록에 없었다. A-2의 완료 기준("가이던스가 테이블로 저장")이 이를 전제했지만 <span class="mono">guidance</span> 테이블은 0건이고, C-1·C-2·C-3·D-4·D-5가 모두 이 데이터를 쓴다</td></tr>
+      <tr><td><strong>기한 후로 이관</strong></td><td>외국 기업(6-K·20-F) 대응, 가이던스와 근거 문단 매칭, 비GAAP 조정표 대조, 정성·일정 가이던스 판정</td></tr>
+      <tr class="added"><td><strong>v2.0 이관 후보</strong></td><td>C-2 수정 이력, D-4 모니터링 피드, B-4 전략 서술 요약, B-1의 평가 세트 50건(20건으로 축소). 06장 회복 계획에서 PM이 확정</td></tr>
+      <tr><td><strong>대상 데이터</strong></td><td>v1.1: 주요 8종목과 사용자 추가 종목(약 20종목). <strong>현황: 415개 종목의 문단을 적재·임베딩 완료</strong>(Supabase 무료 한도 안)</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="rnr">
+  <span class="sec-no">04</span>
+  <h2>담당과 R&amp;R</h2>
+  <div class="tablebox"><table>
+    <thead><tr><th>담당자</th><th>파트</th><th>책임 범위</th><th class="num">계획 작업량</th><th class="num">완료 환산</th></tr></thead>
+    <tbody>
+      <tr><td><strong>송수원</strong></td><td>A 데이터 수집·저장<br>C 판정·리스크 엔진</td><td>스키마, 수집, 판정 규칙, 점수 산식</td><td class="num">6.5일</td><td class="num">4.5일 (A)</td></tr>
+      <tr><td><strong>김태현</strong></td><td>B AI 추출·검색</td><td>임베딩, 벡터 검색, RAG, 요약 추출, 모델 비교</td><td class="num">7.0일</td><td class="num">2.0일</td></tr>
+      <tr><td><strong>이새미</strong></td><td>D 서비스·UI</td><td>API, 화면, 배포, 시연</td><td class="num">7.5일</td><td class="num">0일 (확인 필요)</td></tr>
+      <tr><td><strong>Graham</strong></td><td>PM</td><td>관문 승인, 범위 조정, 일일 점검 진행</td><td></td><td></td></tr>
+    </tbody></table></div>
+  <div class="callout"><p class="small"><strong>지원 배치의 실제.</strong> v1.1은 A-3(파서)을 김태현 님이, A-4(종목 목록)를 이새미 님이 지원하도록 했으나, 두 작업 모두 송수원 님이 직접 수행해 PR #4로 올렸다. 그 결과 A는 계획보다 빨리 끝났고, 지원 몫으로 잡혔던 김태현·이새미 님의 시간은 다른 작업에 쓰이지 않았다.</p></div>
+</section>
+
+<section id="wbs">
+  <span class="sec-no">05</span>
+  <h2>작업 목록과 상태</h2>
+  <p>작업 ID의 앞 글자가 파트다. 상태는 12/9 기준이며, 완료 기준을 모두 충족해야 "완료"로 표시했다.</p>
+  <div class="legend"><span><span class="pill ok">완료</span> 완료 기준 충족</span><span><span class="pill warn">부분</span> 일부 충족</span><span><span class="pill bad">미착수</span> 결과물 없음</span><span><span class="pill hold">예정</span> 시작 시점 전</span></div>
+  <div class="tablebox"><table style="min-width:1260px">
+    <thead><tr><th>ID</th><th>작업</th><th>책임</th><th class="num">소요(일)</th><th>선행</th><th>계획 종료</th><th>상태</th><th>12/9 실적과 근거</th><th>완료 기준</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">A-1</td><td>pgvector 설정과 벡터 테이블</td><td>송수원</td><td class="num">0.5</td><td>없음</td><td>12/3 오전</td><td><span class="pill ok">완료</span></td><td>마이그레이션 002(11/29), 768차원 전환 003(12/6). 삽입·검색 동작 확인</td><td>벡터 열에 삽입·검색 쿼리가 동작</td></tr>
+      <tr><td class="mono">A-2</td><td>정규화 스키마 설계와 마이그레이션</td><td>송수원</td><td class="num">2.0</td><td>A-1</td><td>12/5 오전</td><td><span class="pill warn">부분</span></td><td>테이블과 실적 91,142건 적재 완료. <strong>가이던스·판정 0건</strong>이라 기준 일부 미충족. 기존 화면 동작은 확인 안 됨</td><td>가이던스·실적·판정이 테이블로 저장되고 기존 화면이 그대로 동작</td></tr>
+      <tr><td class="mono">A-3</td><td>경영진 발언·전략 절 파서</td><td>송수원</td><td class="num">1.5</td><td>없음</td><td>12/5 오후</td><td><span class="pill ok">완료</span></td><td>구간 26,751개(전망 4,411 · 발언 3,169 · 실적 13,597). 송수원 님 직접 수행. 분류 오류 일부(COLLAB R-013)</td><td>주요 8종목 문서에서 절이 분리되어 문단으로 저장</td></tr>
+      <tr><td class="mono">A-4</td><td>상장 종목 목록과 서비스 대상 판정</td><td>송수원</td><td class="num">1.0</td><td>없음</td><td>12/4 오후</td><td><span class="pill ok">완료</span></td><td>회사 7,988개에 서비스·제한·미조사·제외 구분과 이유 문구</td><td>종목마다 서비스 대상·제한·서비스 외가 표시된 목록</td></tr>
+      <tr><td class="mono">A-5</td><td>주 1~2회 정기 수집 스케줄</td><td>송수원</td><td class="num">1.0</td><td>A-2</td><td>12/9 오전</td><td><span class="pill warn">부분</span></td><td><span class="mono">collect.yml</span> 병합·Secrets 등록(12/9). 예약 실행 기록 없음, 첫 실행 12/10(목) 07:17 예정. 새 공시를 문단으로 만드는 단계 없음(R-015)</td><td>정기 실행 1회가 사람 개입 없이 끝나고 기록이 남음</td></tr>
+      <tr class="added"><td class="mono">G-1</td><td><strong>가이던스 추출·적재 (v2.0 추가)</strong></td><td>미정</td><td class="num">1.5</td><td>A-2, A-3</td><td>—</td><td><span class="pill bad">미착수</span></td><td><span class="mono">guidance</span> 0건. 기획서 B 범위("가이던스 추출, 규칙+LLM")이나 작업 목록에 없었다</td><td>주요 8종목의 수치 가이던스가 지표·기간·범위로 저장되고 인용문이 원문과 일치</td></tr>
+      <tr><td class="mono">B-1</td><td>평가 세트 50건과 경량 LLM 비교</td><td>김태현</td><td class="num">2.5</td><td>없음</td><td>12/4 오전</td><td><span class="pill bad">미착수</span></td><td>평가 세트·비교표 없음</td><td>모델 3종의 비교표(정확도, 형식 오류율, 처리 시간)</td></tr>
+      <tr><td class="mono">B-2</td><td>임베딩 배치 파이프라인</td><td>김태현</td><td class="num">1.5</td><td>A-1, A-2</td><td>12/7 오전</td><td><span class="pill ok">완료</span></td><td>계획 초과: 8종목 4,475개 → 415개 종목 18,462개 전부(12/9). Gemini 768차원, 재실행 안전</td><td>주요 8종목 문단이 벡터로 저장</td></tr>
+      <tr><td class="mono">B-3</td><td>벡터 검색으로 RAG 교체</td><td>김태현</td><td class="num">1.0</td><td>B-2</td><td>12/8 오전</td><td><span class="pill warn">부분</span></td><td>검색 완료(종목 필터 버그 수정 포함). DB 검색 함수 정식 수정(마이그레이션 004)과 <strong>근거 번호가 붙은 답변 생성</strong>은 남음</td><td>질문 10건에 출처가 붙은 답변, 다른 종목 인용 0건</td></tr>
+      <tr><td class="mono">B-4</td><td>경영진 발언·전략 서술 요약 추출</td><td>김태현</td><td class="num">1.5</td><td>A-3</td><td>12/9 오후</td><td><span class="pill bad">미착수</span></td><td><span class="mono">narrative</span> 0건</td><td>종목별 요약과 원문 문단 위치가 저장</td></tr>
+      <tr><td class="mono">C-1</td><td>연중 진행률 신호</td><td>송수원</td><td class="num">0.5</td><td>(G-1)</td><td>12/5 오후</td><td><span class="pill bad">미착수</span></td><td>저장소에 엔진 코드 없음. 연간 가이던스 데이터가 없어 계산 불가</td><td>진행 중인 연간 가이던스에 진행률과 주의 여부가 계산</td></tr>
+      <tr><td class="mono">C-2</td><td>가이던스 상향·하향 이력</td><td>송수원</td><td class="num">1.5</td><td>A-2, (G-1)</td><td>12/7 오전</td><td><span class="pill bad">미착수</span></td><td><span class="mono">guidance_revision</span> 0건</td><td>같은 지표·기간의 가이던스 변경이 이력으로 저장</td></tr>
+      <tr><td class="mono">C-3</td><td>리스크 등급 산정</td><td>송수원</td><td class="num">1.0</td><td>C-1, C-2</td><td>12/8 오전</td><td><span class="pill bad">미착수</span></td><td><span class="mono">score</span>·<span class="mono">verdict</span> 0건</td><td>종목별 발생가능성·영향도·등급과 포트폴리오 점수</td></tr>
+      <tr><td class="mono">D-1</td><td>API 확장 (종목 검색, 리스크, 피드)</td><td>이새미</td><td class="num">1.0</td><td>A-4, 응답 형식 합의</td><td>12/5 오후</td><td><span class="pill bad">미착수</span></td><td>저장소에 API 코드 없음(확인 필요). 응답 형식 미합의(COLLAB 3.3 제안 상태)</td><td>Swagger 문서에 새 경로가 보이고 응답 형식이 확정</td></tr>
+      <tr><td class="mono">D-2</td><td>전 종목 검색과 서비스 외 기업 표시</td><td>이새미</td><td class="num">1.0</td><td>D-1, 관문 1</td><td>12/6 오후</td><td><span class="pill bad">미착수</span></td><td>화면 코드 없음(확인 필요). 선행 데이터(A-4)는 준비됨</td><td>검색 결과에 서비스 구분이 표시되고 포트폴리오에 추가</td></tr>
+      <tr><td class="mono">D-3</td><td>결과 데이터 확인</td><td>이새미</td><td class="num">0.5</td><td>A-2, A-3, C-1</td><td>12/7 오전</td><td><span class="pill bad">미착수</span></td><td>검수 기록 없음. 가이던스가 없어 대조 불가</td><td>적재된 가이던스·문단을 표본 검수한 기록</td></tr>
+      <tr><td class="mono">D-4</td><td>모니터링 피드와 진행률 표시</td><td>이새미</td><td class="num">1.5</td><td>C-1, C-2, 관문 2</td><td>12/8 오후</td><td><span class="pill bad">미착수</span></td><td>선행(C-1·C-2·관문 2) 미충족</td><td>바뀐 판정과 진행률이 화면에 표시</td></tr>
+      <tr><td class="mono">D-5</td><td>리스크 화면</td><td>이새미</td><td class="num">1.5</td><td>C-3, 관문 3</td><td>12/10 오전</td><td><span class="pill bad">미착수</span></td><td>선행(C-3·관문 3) 미충족</td><td>등급, 매트릭스, 점검 순서가 실제 데이터로 표시</td></tr>
+      <tr><td class="mono">D-6</td><td>통합, 배포, 리허설</td><td>전원</td><td class="num">1.0</td><td>전 작업</td><td>12/12</td><td><span class="pill hold">예정</span></td><td></td><td>배포 주소에서 시연 시나리오 2회 무오류</td></tr>
+    </tbody></table></div>
+  <ul class="small">
+    <li>B-1의 소요는 v1.1의 "1.5 + 지원 1.0"을 합쳐 2.5일로 셌다.</li>
+    <li>C-1·C-2의 선행에 괄호로 넣은 G-1은 v2.0에서 드러난 실제 의존 관계다.</li>
+    <li>"확인 필요"는 저장소와 DB에서 결과물을 찾지 못했다는 뜻이다. 저장소 밖에서 진행한 작업이 있으면 12/10 일일 점검에서 상태를 고친다.</li>
+  </ul>
+</section>
+
+<section id="schedule">
+  <span class="sec-no">06</span>
+  <h2>일정</h2>
+  <h3 id="schedule-chart">계획 대비 일정표</h3>
+  <p>v1.1 일정표에 12/9 기준 상태를 색으로 입혔다. 한 칸이 반일이고, 붉은 밑줄 날짜가 기준일이다. 12/9까지 계획된 막대 중 초록은 완료, 노랑은 부분, 빨강은 미착수다.</p>
+  <div class="ganttbox"><div class="sched" role="img" aria-label="12월 3일부터 13일까지 계획 일정에 12월 9일 기준 작업 상태를 색으로 표시한 표">
+    <span></span><span class="hd"><b>12/3</b>목</span><span class="hd"><b>12/4</b>금</span><span class="hd"><b>12/5</b>토</span><span class="hd"><b>12/6</b>일</span><span class="hd"><b>12/7</b>월</span><span class="hd"><b>12/8</b>화</span><span class="hd now"><b>12/9</b>수 · 기준</span><span class="hd"><b>12/10</b>목</span><span class="hd"><b>12/11</b>금</span><span class="hd"><b>12/12</b>토</span><span class="hd"><b>12/13</b>일</span>
+    <span class="nm">송수원 (A·C)</span><span class="b done" style="grid-column:2/3">A-1</span><span class="b part" style="grid-column:3/7">A-2 스키마</span><span class="b none" style="grid-column:7/8">C-1</span><span class="b none" style="grid-column:8/11">C-2 수정 이력</span><span class="b none" style="grid-column:11/13">C-3 리스크</span><span class="b part" style="grid-column:13/15">A-5 정기 수집</span><span class="b buf" style="grid-column:15/20">예비 · 검증 지원</span><span class="b all" style="grid-column:20/22">통합·리허설</span><span class="b buf" style="grid-column:22/24">예비·제출</span>
+    <span class="nm">김태현 (B)</span><span class="b none" style="grid-column:2/5">B-1 평가·모델 비교</span><span class="b done sup" style="grid-column:5/8">A-3 파서 (송수원 수행)</span><span class="b done" style="grid-column:8/11">B-2 임베딩</span><span class="b part" style="grid-column:11/13">B-3 RAG</span><span class="b none" style="grid-column:13/16">B-4 요약 추출</span><span class="b buf" style="grid-column:16/20">예비 · 품질 보완</span><span class="b all" style="grid-column:20/22">통합·리허설</span><span class="b buf" style="grid-column:22/24">예비·제출</span>
+    <span class="nm">이새미 (D)</span><span class="b none sup" style="grid-column:2/4">B-1 지원</span><span class="b done sup" style="grid-column:4/6">A-4 (송수원 수행)</span><span class="b none" style="grid-column:6/8">D-1 API</span><span class="b none" style="grid-column:8/10">D-2 검색</span><span class="b none" style="grid-column:10/11">D-3</span><span class="b none" style="grid-column:11/14">D-4 피드</span><span class="b none" style="grid-column:14/17">D-5 리스크 화면</span><span class="b buf" style="grid-column:17/20">예비 · 화면 다듬기</span><span class="b all" style="grid-column:20/22">통합·리허설</span><span class="b buf" style="grid-column:22/24">예비·제출</span>
+  </div></div>
+  <div class="legend"><span><i style="background:var(--ok-bg);border-color:var(--ok)"></i>완료</span><span><i style="background:var(--warn-bg);border-color:var(--warn)"></i>부분 완료</span><span><i style="background:var(--bad-bg);border-color:var(--bad)"></i>미착수</span><span><i style="border:1px dashed var(--muted)"></i>다른 파트 지원(점선)</span><span><i style="background:var(--accent-soft);border-color:var(--accent)"></i>전원 통합</span><span><i></i>예비</span></div>
+
+  <h3 id="schedule-recover">회복 계획 (12/10~12/13) · 제안</h3>
+  <p>남은 필수 작업은 약 8.5인일(G-1 1.5, B-3 0.5, B-1 축소 1.0, C-1 0.5, C-3 1.0, D-1 1.0, D-2 1.0, D-5 1.5, A-5 확인 0.5)이고, 12/10~12/11의 가용 시간은 3명 × 2일 = 6인일이다. 12/13 예비까지 작업에 쓰면 겨우 맞고 여유가 없다. 그래서 시연에 꼭 필요한 흐름(종목 검색 → 가이던스와 판정 → 리스크 → 근거 질의응답)만 남기고 나머지는 이관하는 안을 제안한다. 12/10 일일 점검에서 PM이 확정한다.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>담당</th><th>12/10(목)</th><th>12/11(금)</th><th>12/12(토)</th><th>12/13(일)</th></tr></thead>
+    <tbody>
+      <tr><td><strong>송수원</strong></td><td>오전: A-5 첫 예약 실행 확인. G-1 지원(가이던스 테이블 형식·지표 이름 확정)<br>오후: C-1 진행률</td><td>C-3 리스크 등급 (C-2 수정 이력 없이 단순화)</td><td>통합·리허설</td><td>예비·제출</td></tr>
+      <tr><td><strong>김태현</strong></td><td>G-1 가이던스 추출·적재 (주요 8종목)</td><td>오전: B-3 마무리(마이그레이션 004, 근거 번호 답변)<br>오후: B-1 축소(검색 평가 20건, 모델 2종 비교)</td><td>통합·리허설</td><td>예비·제출</td></tr>
+      <tr><td><strong>이새미</strong></td><td>D-1 API(종목 검색·리스크·질의응답 응답 형식 확정) → D-2 종목 검색 화면</td><td>D-5 리스크 화면 (C-3 결과 나오는 대로 실제 데이터 연결)</td><td>통합·리허설</td><td>예비·제출</td></tr>
+    </tbody></table></div>
+  <div class="tablebox"><table>
+    <thead><tr><th>구분</th><th>작업</th><th>이유</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pill ok">유지</span></td><td>G-1, A-5 확인, B-3, B-1(축소), C-1, C-3(단순화), D-1, D-2, D-5, D-6</td><td>시연 흐름과 과제 요건(임베딩, 벡터 검색, RAG, 경량 LLM 비교)에 필요</td></tr>
+      <tr><td><span class="pill hold">이관</span></td><td>C-2 수정 이력, D-4 모니터링 피드, B-4 전략 서술 요약, D-3(D-5 작업 중 표본 확인으로 대체)</td><td>시연 흐름의 핵심이 아니고, 선행 데이터가 없어 남은 기간에 끝내기 어렵다</td></tr>
+    </tbody></table></div>
+  <p class="small muted">G-1의 1.5일은 기존 저장소(haedallab/CallWatch)의 가이던스 추출 코드를 새 스키마에 연결한다는 가정이다. 새로 만들어야 하면 12/11까지 늘어나고 C-1·C-3이 그만큼 밀린다.</p>
+</section>
+
+<section id="gates">
+  <span class="sec-no">07</span>
+  <h2>결과 확인 관문</h2>
+  <p>"결과 확인 후 UI" 원칙을 단계별 관문으로 운영한다. 12/9 기준 통과한 관문은 없다.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>관문</th><th>계획 시점</th><th>확인할 결과</th><th>상태 (12/9)</th><th>통과하면 시작</th></tr></thead>
+    <tbody>
+      <tr><td><strong>관문 1</strong></td><td>12/4(금) 종료</td><td>A-4 상장 종목 목록과 서비스 구분</td><td><span class="pill warn">결과 준비됨</span> 데이터는 있으나 확인 기록 없음. 12/10 오전에 임의 종목 20개로 확인 권고</td><td>D-1, D-2 (종목 검색)</td></tr>
+      <tr><td><strong>관문 2</strong></td><td>12/7(월) 오전</td><td>A-2·A-3 적재 가이던스와 문단, C-1 진행률</td><td><span class="pill bad">미통과</span> 문단은 준비됐으나 가이던스 0건, C-1 없음</td><td>D-4 (피드, 진행률 표시)</td></tr>
+      <tr><td><strong>관문 3</strong></td><td>12/8(화) 오후</td><td>C-3 리스크 등급, B-3 RAG 답변</td><td><span class="pill bad">미통과</span> C-3 없음. B-3은 검색까지만 완료</td><td>D-5 (리스크 화면)</td></tr>
+      <tr><td><strong>관문 4</strong></td><td>12/10(목) 오후</td><td>전 기능, B-4 요약, A-5 정기 실행</td><td><span class="pill hold">예정</span> 회복 계획대로면 12/11 종료로 이동 권고</td><td>12/12 통합과 리허설</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="risk">
+  <span class="sec-no">08</span>
+  <h2>주요 경로와 리스크</h2>
+  <div class="callout alert"><p class="small"><strong>주요 경로가 바뀌었다.</strong> v1.1: A-1 → A-2 → C-2 → C-3 → 관문 3 → D-5 → 통합. v2.0: <strong>G-1 가이던스 적재 → C-1 → C-3 → D-5 → 통합</strong>. G-1이 하루 늦으면 리스크 화면이 실제 데이터 없이 통합일을 맞는다.</p></div>
+  <div class="tablebox"><table>
+    <thead><tr><th>#</th><th>리스크</th><th>등급</th><th>대응</th><th>v2.0 변화</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><strong>가이던스 데이터 0건.</strong> 판정·리스크·피드·리스크 화면이 모두 이 데이터를 쓴다</td><td><span class="pill bad">높음</span></td><td>G-1을 작업 목록에 넣고 12/10 담당을 정한다. 기존 추출 코드 재사용 여부를 오전에 판단</td><td>신규</td></tr>
+      <tr><td>2</td><td><strong>C·D 진척 확인 불가.</strong> 저장소·DB에 결과물이 없다</td><td><span class="pill bad">높음</span></td><td>12/10 일일 점검에서 각자 끝낸 작업 ID와 남은 작업을 확인하고, 저장소 밖 작업은 당일 PR로 올린다</td><td>신규</td></tr>
+      <tr><td>3</td><td><strong>11일 연속 근무.</strong> 뒤로 갈수록 속도가 떨어질 수 있다</td><td><span class="pill bad">높음</span></td><td>예비 기간을 회복 작업에 쓰게 되어 교대 휴식이 어렵다. 범위 축소로 부담을 줄인다</td><td>악화</td></tr>
+      <tr><td>4</td><td><strong>송수원 님에게 주요 경로가 몰림.</strong></td><td><span class="pill warn">중간</span></td><td>A는 끝났고 남은 일은 C. C-2를 이관하고 G-1은 김태현 님이 수행</td><td>완화</td></tr>
+      <tr><td>5</td><td><strong>DB 검색 함수가 종목 필터로 결과 0개.</strong> 전체 임베딩 후 확인</td><td><span class="pill warn">중간</span></td><td>B의 <span class="mono">search.py</span>는 수정 완료. 마이그레이션 004로 DB 함수 정식 수정(12/10). API는 B 함수를 거쳐 호출</td><td>신규 · 대응 중</td></tr>
+      <tr><td>6</td><td><strong>새 공시가 검색에 안 나옴.</strong> 정기 수집이 문단을 만들지 않는다</td><td><span class="pill warn">중간</span></td><td>시연은 적재된 데이터로 한다. 문단 생성·임베딩 연결은 기한 후(COLLAB R-015)</td><td>신규</td></tr>
+      <tr><td>7</td><td><strong>응답 형식 미합의.</strong> D-1의 선행</td><td><span class="pill warn">중간</span></td><td>12/10 오전에 B·C·D가 COLLAB 3.3 기준으로 확정</td><td>유지</td></tr>
+      <tr><td>8</td><td><strong>무료 서버 제약.</strong> 임베딩 모델을 API 서버에 올릴 수 없다</td><td><span class="pill ok">해소</span></td><td>임베딩을 Gemini API로 바꿔 GPU와 모델 적재가 필요 없다</td><td>해소</td></tr>
+      <tr><td>9</td><td><strong>지원 작업의 숙련도.</strong> A-4를 이새미 님이 맡을 수 있는가</td><td><span class="pill ok">해소</span></td><td>송수원 님이 직접 수행해 완료</td><td>해소</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="rules">
+  <span class="sec-no">09</span>
+  <h2>운영 규칙</h2>
+  <div class="grid2">
+    <div class="card stack"><h3>저장소</h3><ul class="small">
+      <li>저장소는 <span class="mono">kth6449-ops/project_callwatch</span>. <span class="mono">main</span>에는 PR로만 병합한다.</li>
+      <li>실제 브랜치는 파트 단위로 운영 중이다: <span class="mono">feat/collect</span>(A), <span class="mono">feat/embedding</span>(B), 협업 문서는 <span class="mono">docs/...</span>. 작업 ID 브랜치(v1.1)와 다르며, 규칙은 CLAUDE.md를 따른다.</li>
+      <li>B의 코드(커밋 7개)는 아직 <span class="mono">main</span>에 병합 전이다. 12/10 PR 권고.</li></ul></div>
+    <div class="card stack"><h3>합의가 필요한 두 가지</h3><ul class="small">
+      <li>DB 스키마: A 마이그레이션 001~003으로 반영. 변경은 새 번호의 마이그레이션으로만 한다.</li>
+      <li>API 응답 형식: <strong>미합의.</strong> COLLAB 3.3의 B 제안을 기준으로 12/10 오전 확정.</li></ul></div>
+    <div class="card stack"><h3>일일 점검</h3><ul class="small">
+      <li>매일 15분. 끝낸 작업 ID, 오늘 할 작업 ID, 막힌 점.</li>
+      <li>반일 이상 늦어진 작업은 그날 PM이 범위를 줄일지 결정한다.</li>
+      <li>점검 결과는 협업 보드(docs/COLLAB.md)와 이 문서 05장 상태 열에 반영한다.</li></ul></div>
+    <div class="card stack"><h3>완료의 뜻</h3><ul class="small">
+      <li>05장의 완료 기준을 충족하고 <span class="mono">main</span>에 병합된 상태.</li>
+      <li>이 문서의 "완료"는 완료 기준 충족 여부로 판단했다. B-2처럼 <span class="mono">main</span> 병합 전인 작업은 PR 병합으로 마무리한다.</li></ul></div>
+  </div>
+</section>
+
+<section id="decide">
+  <span class="sec-no">10</span>
+  <h2>결정 필요 사항</h2>
+  <div class="tablebox"><table>
+    <thead><tr><th>#</th><th>결정 사항</th><th>기한</th><th>권고</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><strong>G-1 가이던스 추출·적재의 담당</strong></td><td>12/10 오전</td><td>김태현 님. 기획서상 B 범위이고, B-2가 계획보다 빨리 끝났다. 형식은 송수원 님과 함께 확정</td></tr>
+      <tr><td>2</td><td><strong>회복 계획의 범위 축소</strong>(C-2, D-4, B-4 이관, B-1 축소)</td><td>12/10 오전</td><td>06장 제안대로 확정. 축소하지 않으면 12/12 통합에 기능이 다 모이지 않는다</td></tr>
+      <tr><td>3</td><td>C·D 파트의 실제 진척 확인과 저장소 반영</td><td>12/10 일일 점검</td><td>저장소 밖 작업은 당일 PR로 올리고 05장 상태를 고친다</td></tr>
+      <tr><td>4</td><td>12/13의 성격: 제출 마감인가 발표일인가 (v1.1 미결)</td><td>12/10</td><td>발표일이면 리허설을 12/12 오후로 고정하고 12/13 오전까지만 작업</td></tr>
+      <tr><td>5</td><td>API 응답 형식 확정</td><td>12/10 오전</td><td>COLLAB 3.3의 B 제안(검색 결과와 결과 없음 시 서비스 상태)을 기준으로 리스크·피드 형식을 더한다</td></tr>
+      <tr><td>6</td><td>관문 4를 12/11 종료로 옮길지</td><td>12/10</td><td>옮긴다. 회복 계획의 기능 완료 시점에 맞춘다</td></tr>
+      <tr><td>7</td><td>B 코드의 <span class="mono">main</span> 병합</td><td>12/10</td><td>마이그레이션 004 적용 후 PR. D가 검색·질의응답을 이 코드로 호출한다</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="history">
+  <span class="sec-no">11</span>
+  <h2>변경 이력</h2>
+  <div class="tablebox"><table>
+    <thead><tr><th>버전</th><th>날짜</th><th>변경</th></tr></thead>
+    <tbody>
+      <tr><td>v1.0</td><td>2026-12-02</td><td>평일 기준 일정</td></tr>
+      <tr><td>v1.1</td><td>2026-12-02</td><td>주말 포함 일정, 지원 배치, 단계별 관문 (CR-20261202-002)</td></tr>
+      <tr><td>v2.0</td><td>2026-12-09</td><td>12/9 기준 진척 반영: 작업별 상태와 근거, 파트별 진척률, 계획 대비 일정표, 관문 상태, G-1 추가, 리스크 갱신, 회복 계획, 결정 사항 (CR-20261209-001)</td></tr>
+    </tbody></table></div>
+</section>
+
+<footer>진척은 2026년 12월 9일의 DB 조회와 GitHub 기록 기준이다. 저장소 밖에서 진행된 작업은 반영되지 않았으며, 12/10 일일 점검 결과로 05장과 06장을 갱신한다.</footer>
+</main>
+</div>
+<script>
+{
+  const links=[...document.querySelectorAll("#toc a")];
+  const targets=links.map(a=>document.getElementById(a.getAttribute("href").slice(1)));
+  let current=-1, ticking=false;
+  const spy=()=>{
+    ticking=false;
+    const line=window.innerHeight*0.25; let idx=0;
+    targets.forEach((t,i)=>{ if(t && t.getBoundingClientRect().top<=line) idx=i; });
+    if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-4) idx=targets.length-1;
+    if(idx===current) return;
+    current=idx;
+    links.forEach((a,i)=>{ const on=i===idx; a.classList.toggle("on",on); on?a.setAttribute("aria-current","true"):a.removeAttribute("aria-current"); });
+    const sub=links[idx].closest(".sub");
+    if(sub){ const parent=sub.parentElement.querySelector("a"); if(parent) parent.classList.add("on"); }
+    if(window.matchMedia("(max-width:860px)").matches){ const box=document.getElementById("toc"); box.scrollLeft=links[idx].offsetLeft-box.offsetLeft-12; }
+  };
+  const onScroll=()=>{ if(!ticking){ ticking=true; requestAnimationFrame(spy); } };
+  window.addEventListener("scroll",onScroll,{passive:true});
+  window.addEventListener("resize",onScroll);
+  spy();
+}
+</script>
+</body>
+</html>
