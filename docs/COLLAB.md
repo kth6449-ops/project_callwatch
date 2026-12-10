@@ -154,7 +154,7 @@ POST /ask  { "question": "...", "ticker": "AAPL" }
 - 적재 명령: `python -m app.collect.jobs --featured` / `--universe` / `--sp500`. 정기 수집은 `.github/workflows/collect.yml`(R-009 Secrets 필요)
 - 다음 작업: 정기 수집 1회 확인(R-009 후), Codex 리뷰 남은 항목(출처 컬럼 일관성 제약, 기업별 대표 티커 1개 제약, 7.01 실적 판정을 공시 단위로) 검토, C 담당 확정 시 가이던스 적재와 판정 테이블 연결
 
-### B파트 (Graham) · 12-10 마감
+### B파트 (Graham) · 12-10 저녁
 
 **환경**
 
