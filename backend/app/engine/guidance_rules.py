@@ -132,9 +132,9 @@ def _timeframe(s: str) -> dict | None:
 
 def basis(s: str) -> str:
     low = s.lower()
-    if re.search(r"non[- ]?gaap|adjusted|excluding", low):
+    if re.search(r"non[- ]?gaap|adjusted|excluding|\bcore\b", low):
         return "non-GAAP"
-    if re.search(r"\bgaap\b", low):
+    if re.search(r"\bgaap\b|\breported basis|\bdiluted net (?:earnings|income) per share", low):
         return "GAAP"
     return "unspecified"
 

@@ -74,6 +74,10 @@ def to_row(it: dict, cik: str, acc: str, doc_id: int, announced: date, cal: fisc
         return None, "period_unresolved"
     if p.assumed:
         return None, "no_period_in_text"      # 기간 표현이 없는 문장: 검토 결과 대부분 연간 가이던스·과거 실적이었다
+    if it["metric"] == "operating_cash_flow" and p.label[-2:-1] == "Q":
+        fy = int(p.label[2:6])                 # 영업현금흐름은 연간으로만 가이던스를 준다(CRM 표의 칸 혼동)
+        if fy in cal.years:
+            p = fiscal.Period(f"FY{fy}", *cal.years[fy], p.explicit_year, p.assumed)
     if p.end < announced - timedelta(days=5):
         return None, "past_period"           # 이미 끝난 기간: 과거 실적이나 지난 가이던스 언급
     if p.start > announced + timedelta(days=800):
