@@ -3,7 +3,7 @@ name: test-collect
 # A파트(수집·저장) 테스트. PR마다 실행해 깨진 코드·마이그레이션이 정기 수집으로 넘어가지 않게 한다.
 on:
   pull_request:
-    paths: ["backend/app/collect/**", "backend/app/core/**", "backend/db/migrations/**", "backend/tests/collect/**"]
+    paths: ["backend/app/collect/**", "backend/app/core/**", "backend/db/migrations/**", "backend/tests/collect/**", "backend/app/engine/**", "backend/tests/engine/**"]
   workflow_dispatch:
 
 jobs:
@@ -25,7 +25,7 @@ jobs:
         run: python -m app.core.migrate
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-      - run: python -m pytest tests/collect -q
+      - run: python -m pytest tests/collect tests/engine -q
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
           SEC_USER_AGENT: CallWatch test ci@example.com
