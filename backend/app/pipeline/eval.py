@@ -9,11 +9,12 @@
     python -m app.pipeline.eval                          # 기본(k=5), 결과 저장
     python -m app.pipeline.eval --label outlook --sections outlook
     python -m app.pipeline.eval --k 10 --no-save
+    python -m app.pipeline.eval --since-months 6 --label since6m
 """
 import argparse
 import json
 from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from app.pipeline.embed import MODEL
@@ -47,11 +48,11 @@ def score(ranks: list[int | None]) -> dict:
     }
 
 
-def run(k: int = TOP_K, sections: list[str] | None = None) -> dict:
+def run(k: int = TOP_K, sections: list[str] | None = None, since: date | None = None) -> dict:
     items = load_eval_set()
     rows = []
     for it in items:
-        hits = search(it["question"], it["ticker"], k=k, sections=sections)
+        hits = search(it["question"], it["ticker"], k=k, sections=sections, since=since)
         got = [h["id"] for h in hits]
         rank = first_hit_rank(got, it["relevant_ids"])
         rows.append({
@@ -68,7 +69,7 @@ def run(k: int = TOP_K, sections: list[str] | None = None) -> dict:
         groups[f"lang={r['lang']}"].append(r["rank"])
     return {
         "run_at": datetime.now().isoformat(timespec="seconds"),
-        "embed_model": MODEL, "k": k, "sections": sections,
+        "embed_model": MODEL, "k": k, "sections": sections, "since": since.isoformat() if since else None,
         "overall": score([r["rank"] for r in rows]),
         "by_group": {g: score(rs) for g, rs in sorted(groups.items())},
         "questions": rows,
@@ -89,11 +90,13 @@ def main():
     p = argparse.ArgumentParser(description="검색 적중률 측정 (Hit@k, MRR)")
     p.add_argument("--k", type=int, default=TOP_K, help="상위 몇 개까지 볼지")
     p.add_argument("--sections", nargs="+", help="검색할 구간만 (예: outlook results)")
+    p.add_argument("--since-months", type=int, help="최근 N개월 공시만 검색 (최신 공시 우선)")
     p.add_argument("--label", default="baseline", help="결과 파일 이름에 붙일 이름")
     p.add_argument("--no-save", action="store_true", help="결과 파일을 저장하지 않음")
     args = p.parse_args()
 
-    result = run(k=args.k, sections=args.sections)
+    since = date.today() - timedelta(days=30 * args.since_months) if args.since_months else None
+    result = run(k=args.k, sections=args.sections, since=since)
     result["label"] = args.label
     print_summary(result)
 
