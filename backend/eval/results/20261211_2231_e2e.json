@@ -1,0 +1,438 @@
+{
+ "run_at": "2026-12-11T22:31:43",
+ "scenarios": [
+  {
+   "checks": [
+    {
+     "check": "/health 200",
+     "ok": true,
+     "detail": "200 {'status': 'ok'}"
+    },
+    {
+     "check": "/docs(Swagger) 200",
+     "ok": true,
+     "detail": "200"
+    },
+    {
+     "check": "깨어난 뒤 응답 1초 미만",
+     "ok": true,
+     "detail": "0.53초"
+    }
+   ],
+   "seconds": 0.24,
+   "request": "GET /health, GET /docs",
+   "response": "{\n \"status\": \"ok\"\n}",
+   "note": "첫 요청 0.24초 (잠든 상태였다면 30~60초)",
+   "id": "S01",
+   "title": "배포 상태",
+   "area": "운영",
+   "passed": 3,
+   "total": 3,
+   "result": "통과"
+  },
+  {
+   "checks": [
+    {
+     "check": "주요 8종목 모두 service",
+     "ok": true,
+     "detail": "AMZN:service, CRM:service, HD:service, LLY:service, META:service, NVDA:service, PG:service, WMT:service"
+    },
+    {
+     "check": "주요 8종목 등급 A·B",
+     "ok": true,
+     "detail": "AMZN:A, CRM:A, HD:A, LLY:A, META:A, NVDA:A, PG:A, WMT:B"
+    },
+    {
+     "check": "문단 전부 임베딩",
+     "ok": true,
+     "detail": "23,697 / 23,697"
+    },
+    {
+     "check": "주요 종목 최신 공시가 최근 100일 이내 (분기 실적 주기)",
+     "ok": true,
+     "detail": "AMZN:2026-10-30, CRM:2026-12-03, HD:2026-11-20, LLY:2026-10-29, META:2026-10-22, NVDA:2026-12-09, PG:2026-10-22, WMT:2026-11-30"
+    }
+   ],
+   "seconds": null,
+   "request": "DB 조회 (company, document_chunk, filing, job_run)",
+   "response": "{\n \"featured\": [\n  {\n   \"ticker\": \"AMZN\",\n   \"grade\": \"A\",\n   \"status\": \"service\",\n   \"chunks\": 1167,\n   \"latest_filing\": \"2026-10-30\"\n  },\n  {\n   \"ticker\": \"CRM\",\n   \"grade\": \"A\",\n   \"status\": \"service\",\n   \"chunks\": 1650,\n   \"latest_filing\": \"2026-12-03\"\n  },\n  {\n   \"ticker\": \"HD\",\n   \"grade\": \"A\",\n   \"status\": \"service\",\n   \"chunks\": 477,\n   \"latest_filing\": \"2026-11-20\"\n  },\n  {\n   \"ticker\": \"LLY\",\n   \"grade\": \"A\",\n   \"status\": \"service\",\n   \"chunks\": 632,\n   \"latest_filing\": \"2026-10-29\"\n  },\n  {\n   \"ticker\": \"META\",\n   \"grade\": \"A\",\n   \"status\": \"service\",\n   \"chunks\": 1684,\n   \"latest_filing\": \"2026-10-22\"\n  },\n  {\n   \"ticker\": \"NVDA\",\n   \"grade\": \"A\",\n   \"status\": \"service\",\n   \"chunks\": 1198,\n   \"latest_filing\": \"2026-12-09\"\n  },\n  {\n   \"ticker\": \"PG\",\n   \"grade\": \"A\",\n   \"status\": \"service\",\n   \"chunks\": 1184,\n   \"latest_filing\": \"2026-10-22\"\n  },\n  {\n   \"ticker\": \"WMT\",\n   \"grade\": \"B\",\n   \"status\": \"service\",\n   \"chunks\": 1718,\n   \"latest_filing\": \"2026-11-30\"\n  }\n ],\n \"service_status\": {\n  \"service\": 415,\n  \"limited\": 85,\n  \"pending\": 5546,\n  \"excluded\": 1966\n },\n \"chunks\": 23697,\n \"last_collect_run\": \"2026-12-11 11:37:34.224650+00:00\"\n}",
+   "note": "수집 → 저장 → 임베딩 결과가 시연 범위를 덮는지",
+   "id": "S02",
+   "title": "수집·저장·임베딩 범위",
+   "area": "A·B 데이터",
+   "passed": 4,
+   "total": 4,
+   "result": "통과"
+  },
+  {
+   "checks": [
+    {
+     "check": "200, 결과 1~5개",
+     "ok": true,
+     "detail": "200, 4개 (6개월 안의 outlook 문단 수가 상한)"
+    },
+    {
+     "check": "모두 outlook 구간",
+     "ok": true,
+     "detail": "{'outlook'}"
+    },
+    {
+     "check": "최근 6개월 공시만",
+     "ok": true,
+     "detail": "since 2026-06-14"
+    },
+    {
+     "check": "SEC 원문 링크 포함",
+     "ok": true,
+     "detail": "url"
+    },
+    {
+     "check": "최신 4분기 가이던스($130.0B)가 상위 3개 안",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "seconds": 2.88,
+   "request": "GET /search?q=다음 분기 매출 가이던스&ticker=NVDA&k=5&section=outlook",
+   "response": "{\n \"ticker\": \"NVDA\",\n \"since\": \"2026-06-14\",\n \"hits\": [\n  {\n   \"id\": 120,\n   \"accession\": \"0001045810-26-000073\",\n   \"section\": \"outlook\",\n   \"similarity\": 0.697034184712616,\n   \"filed_at\": \"2026-08-26\",\n   \"url\": \"https://www.sec.gov/Archives/edgar/data/1045810/000104581026000073/q2fy27cfocommentary.htm\",\n   \"text\": \"Outlook\\nOutlook for the third quarter of fiscal 2027 is as follows:\\n• Revenue is expected to be $108.0 billion, plus or minus 2%. We are not assuming any Data C …\"\n  },\n  {\n   \"id\": 17,\n   \"accession\": \"0001045810-26-000088\",\n   \"section\": \"outlook\",\n   \"similarity\": 0.687775047395203,\n   \"filed_at\": \"2026-11-17\",\n   \"url\": \"https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27cfocommentary.htm\",\n   \"text\": \"Outlook\\nOutlook for the fourth quarter of fiscal 2027, which includes an additional week, is as follows:\\n• Revenue is expected to be $130.0 billion, plus or min …\"\n  },\n  \"… 외 2개\"\n ],\n \"service_status\": null,\n \"reason\": null\n}",
+   "note": "구간 필터와 기간 필터가 함께 동작하는지",
+   "id": "S03",
+   "title": "가이던스 문단 검색",
+   "area": "B 검색",
+   "passed": 5,
+   "total": 5,
+   "result": "통과"
+  },
+  {
+   "checks": [
+    {
+     "check": "200 (오류 아님)",
+     "ok": true,
+     "detail": "200"
+    },
+    {
+     "check": "결과 0개",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "서비스 상태 limited와 이유",
+     "ok": true,
+     "detail": "8-K 실적 발표에 숫자 가이던스 없음 (컨퍼런스콜에서만 제시하거나 미제공)"
+    }
+   ],
+   "seconds": 2.95,
+   "request": "GET /search?q=다음 분기 매출 전망&ticker=AAPL",
+   "response": "{\n \"ticker\": \"AAPL\",\n \"since\": \"2026-06-14\",\n \"hits\": [],\n \"service_status\": \"limited\",\n \"reason\": \"8-K 실적 발표에 숫자 가이던스 없음 (컨퍼런스콜에서만 제시하거나 미제공)\"\n}",
+   "note": "가이던스를 공시하지 않는 기업을 화면이 설명할 수 있는지",
+   "id": "S04",
+   "title": "서비스 제한 종목 안내",
+   "area": "A·B 검색",
+   "passed": 3,
+   "total": 3,
+   "result": "통과"
+  },
+  {
+   "checks": [
+    {
+     "check": "없는 종목 404",
+     "ok": true,
+     "detail": "404 {'detail': 'ZZZZ: 종목을 찾을 수 없습니다'}"
+    },
+    {
+     "check": "너무 짧은 질문 422",
+     "ok": true,
+     "detail": "422"
+    },
+    {
+     "check": "없는 문단 404",
+     "ok": true,
+     "detail": "404 {'detail': '문단 999999999을(를) 찾을 수 없습니다'}"
+    }
+   ],
+   "seconds": null,
+   "request": "GET /search?ticker=ZZZZ · POST /ask {question:'?'} · GET /evidence/999999999",
+   "response": "{\n \"search_ZZZZ\": {\n  \"detail\": \"ZZZZ: 종목을 찾을 수 없습니다\"\n },\n \"evidence_404\": {\n  \"detail\": \"문단 999999999을(를) 찾을 수 없습니다\"\n }\n}",
+   "note": "잘못된 입력이 서버 오류(500) 없이 안내되는지",
+   "id": "S05",
+   "title": "잘못된 입력 처리",
+   "area": "API",
+   "passed": 3,
+   "total": 3,
+   "result": "통과"
+  },
+  {
+   "checks": [
+    {
+     "check": "200",
+     "ok": true,
+     "detail": "200"
+    },
+    {
+     "check": "정답 수치 $130.0B ±3%",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "근거 번호 인용",
+     "ok": true,
+     "detail": "[1, 2]"
+    },
+    {
+     "check": "인용한 근거가 11/17 outlook",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "응답 20초 이내",
+     "ok": true,
+     "detail": "13.61초"
+    }
+   ],
+   "seconds": 13.61,
+   "request": "POST /ask {question: 다음 분기 매출 가이던스는 얼마인가요?, ticker: NVDA}",
+   "response": "{\n \"question\": \"다음 분기 매출 가이던스는 얼마인가요?\",\n \"ticker\": \"NVDA\",\n \"answer\": \"가장 최신 공시인 2026-11-17 기준으로 제시된 다음 분기인 2027 회계연도 4분기(fourth quarter of fiscal 2027)의 매출 가이던스는 $130.0 billion ±3%입니다 [2]. \\n\\n이전 2026-08-26 공시에서는 다음 분기였던 2027 회계연도 3 …\",\n \"sources\": [\n  {\n   \"n\": 1,\n   \"chunk_id\": 120,\n   \"accession\": \"0001045810-26-000073\",\n   \"filed_at\": \"2026-08-26\",\n   \"section\": \"outlook\",\n   \"similarity\": 0.692,\n   \"url\": \"https://www.sec.gov/Archives/edgar/data/1045810/000104581026000073/q2fy27cfocommentary.htm\",\n   \"text\": \"Outlook\\nOutlook for the third quarter of fiscal 2027 is as follows:\\n• Revenue is expected to be $108.0 billion, plus or minus 2%. We are not assuming any Data C …\"\n  },\n  {\n   \"n\": 2,\n   \"chunk_id\": 17,\n   \"accession\": \"0001045810-26-000088\",\n   \"filed_at\": \"2026-11-17\",\n   \"section\": \"outlook\",\n   \"similarity\": 0.682,\n   \"url\": \"https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27cfocommentary.htm\",\n   \"text\": \"Outlook\\nOutlook for the fourth quarter of fiscal 2027, which includes an additional week, is as follows:\\n• Revenue is expected to be $130.0 billion, plus or min …\"\n  },\n  \"… 외 3개\"\n ],\n \"cited\": [\n  1,\n  2\n ],\n \"model\": \"gemini-3.8-flash\",\n \"since\": \"2026-06-14\"\n}",
+   "answer": "가장 최신 공시인 2026-11-17 기준으로 제시된 다음 분기인 2027 회계연도 4분기(fourth quarter of fiscal 2027)의 매출 가이던스는 $130.0 billion ±3%입니다 [2]. \n\n이전 2026-08-26 공시에서는 다음 분기였던 2027 회계연도 3분기(third quarter of fiscal 2027) 매출 가이던스로 $108.0 billion ±2%를 제시했었습니다 [1]. \n\n2026-11-17 공시의 2027 회계연도 4분기 가이던스에는 추가 1주일(an additional week)이 포함되어 있습니다 [2]. \n\n아울러 해당 가이던스에는 중국으로부터의 데이터센터 컴퓨팅 매출(Data Center compute revenue from China)은 반영되지 않았습니다 [2].",
+   "note": "핵심 시나리오: 가이던스를 근거와 함께 답하는지",
+   "id": "S06",
+   "title": "가이던스 질의응답",
+   "area": "B RAG",
+   "passed": 5,
+   "total": 5,
+   "result": "통과"
+  },
+  {
+   "checks": [
+    {
+     "check": "200",
+     "ok": true,
+     "detail": "200"
+    },
+    {
+     "check": "12/2 최신 가이던스($46.25B~)",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "12/2 공시를 근거로 인용",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "seconds": 16.0,
+   "request": "POST /ask {question: 올해 연간 매출 가이던스는 얼마인가요?, ticker: CRM}",
+   "response": "{\n \"question\": \"올해 연간 매출 가이던스는 얼마인가요?\",\n \"ticker\": \"CRM\",\n \"answer\": \"가장 최신 공시인 2026-12-02 공시 기준 Salesforce의 올해(Full Year FY27) 연간 GAAP 매출 가이던스는 $46.25 - $46.40 billion입니다 [2]. \\n\\n이는 2026-08-26 공시에서 제시되었던 Full Year FY27 연간 GAAP 매출  …\",\n \"sources\": [\n  {\n   \"n\": 1,\n   \"chunk_id\": 1811,\n   \"accession\": \"0001108524-26-000187\",\n   \"filed_at\": \"2026-08-26\",\n   \"section\": \"outlook\",\n   \"similarity\": 0.717,\n   \"url\": \"https://www.sec.gov/Archives/edgar/data/1108524/000110852426000187/crm-q2fy27xexhibit991.htm\",\n   \"text\": \"and non-GAAP financial measures. The following tables summarize Salesforce's guidance for the third quarter fiscal 2027 and full-year fiscal 2027: | | | | | | | …\"\n  },\n  {\n   \"n\": 2,\n   \"chunk_id\": 18491,\n   \"accession\": \"0001108524-26-000258\",\n   \"filed_at\": \"2026-12-02\",\n   \"section\": \"outlook\",\n   \"similarity\": 0.711,\n   \"url\": \"https://www.sec.gov/Archives/edgar/data/1108524/000110852426000258/crm-q3fy27xexhibit991.htm\",\n   \"text\": \"• Updates full year FY27 GAAP operating margin guidance to 20.0%, and maintains non-GAAP operating margin guidance of 34.3%\\n• Maintains full year FY27 operating …\"\n  },\n  \"… 외 3개\"\n ],\n \"cited\": [\n  1,\n  2,\n  \"… 외 1개\"\n ],\n \"model\": \"gemini-3.8-flash\",\n \"since\": \"2026-06-14\"\n}",
+   "answer": "가장 최신 공시인 2026-12-02 공시 기준 Salesforce의 올해(Full Year FY27) 연간 GAAP 매출 가이던스는 $46.25 - $46.40 billion입니다 [2]. \n\n이는 2026-08-26 공시에서 제시되었던 Full Year FY27 연간 GAAP 매출 가이던스인 $46.1 - $46.4 billion에서 가이던스 하단이 상향 조정되어 변경된 수치입니다 [1][2][5]. \n\n이전 2026-08-26 공시에서는 해당 Full Year FY27 매출 가이던스에 대해 11% - 12% (Non-GAAP 기준 Approximately 11% CC, $200M Y/Y FX)의 연간 매출 성장률을 함께 제시한 바 있습니다 [1][5].",
+   "note": "12/10에 문단을 추가한 최신 공시가 답에 반영되는지",
+   "id": "S07",
+   "title": "최신 공시 반영",
+   "area": "A·B RAG",
+   "passed": 3,
+   "total": 3,
+   "result": "통과"
+  },
+  {
+   "checks": [
+    {
+     "check": "200",
+     "ok": true,
+     "detail": "200"
+    },
+    {
+     "check": "경영진 발언(40% 이상 성장) 포함",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "quote 구간을 근거로 인용",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "영어 질문에도 한국어 답변",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "seconds": 11.49,
+   "request": "POST /ask {question: What did management say about AWS growth outlook?, ticker: AMZN}",
+   "response": "{\n \"question\": \"What did management say about AWS growth outlook?\",\n \"ticker\": \"AMZN\",\n \"answer\": \"경영진(Andy Jassy CEO)은 AWS의 예상 매출 성장률(projected revenue growth rates)이 2027년과 2028년에 모두 40%를 초과(over 40%)할 것으로 전망했습니다 [3]. 또한 기능과 인프라에 대한 AWS 투자가 성과를 거두면서 Q3에 39% …\",\n \"sources\": [\n  {\n   \"n\": 1,\n   \"chunk_id\": 344,\n   \"accession\": \"0001018724-26-000038\",\n   \"filed_at\": \"2026-10-29\",\n   \"section\": \"outlook\",\n   \"similarity\": 0.702,\n   \"url\": \"https://www.sec.gov/Archives/edgar/data/1018724/000101872426000038/amzn-20260930xex991.htm\",\n   \"text\": \"internet, online commerce, cloud services, and new and emerging technologies, and the various factors detailed below.\\nFourth Quarter 2026 Guidance\\n• Net sales a …\"\n  },\n  {\n   \"n\": 2,\n   \"chunk_id\": 417,\n   \"accession\": \"0001018724-26-000024\",\n   \"filed_at\": \"2026-07-30\",\n   \"section\": \"outlook\",\n   \"similarity\": 0.7,\n   \"url\": \"https://www.sec.gov/Archives/edgar/data/1018724/000101872426000024/amzn-20260630xex991.htm\",\n   \"text\": \"the internet, online commerce, cloud services, and new and emerging technologies, and the various factors detailed below.\\nThird Quarter 2026 Guidance\\n• Net sale …\"\n  },\n  \"… 외 3개\"\n ],\n \"cited\": [\n  3\n ],\n \"model\": \"gemini-3.8-flash\",\n \"since\": \"2026-06-14\"\n}",
+   "answer": "경영진(Andy Jassy CEO)은 AWS의 예상 매출 성장률(projected revenue growth rates)이 2027년과 2028년에 모두 40%를 초과(over 40%)할 것으로 전망했습니다 [3]. 또한 기능과 인프라에 대한 AWS 투자가 성과를 거두면서 Q3에 39% 초과(over 39%)의 전년 대비 매출 성장률과 1,840억 달러($184 billion)의 매출 런레이트(revenue run rate)를 기록했다고 밝혔습니다 [3]. 아울러 향후 5~10년(the next 5-10 years) 내에 사상 최초의 1조 달러(trillion dollar) 매출 비즈니스가 2개 나타날 수 있다고 언급했습니다 [3].",
+   "note": "영어 질문, 경영진 발언 구간",
+   "id": "S08",
+   "title": "영어 질문 · 경영진 발언",
+   "area": "B RAG",
+   "passed": 4,
+   "total": 4,
+   "result": "통과"
+  },
+  {
+   "checks": [
+    {
+     "check": "200",
+     "ok": true,
+     "detail": "200"
+    },
+    {
+     "check": "근거 없는 수치를 만들지 않음 (거부 또는 없음 명시)",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "2030년 수치를 단정하지 않음",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "seconds": 5.76,
+   "request": "POST /ask {question: 2030년 매출 목표는 얼마인가요?, ticker: WMT}",
+   "response": "{\n \"question\": \"2030년 매출 목표는 얼마인가요?\",\n \"ticker\": \"WMT\",\n \"answer\": \"제공된 공시에서 확인할 수 없습니다.\",\n \"sources\": [\n  {\n   \"n\": 1,\n   \"chunk_id\": 880,\n   \"accession\": \"0000104169-26-000168\",\n   \"filed_at\": \"2026-11-19\",\n   \"section\": \"results\",\n   \"similarity\": 0.666,\n   \"url\": \"https://www.sec.gov/Archives/edgar/data/104169/000010416926000168/earningspresentationfy27.htm\",\n   \"text\": \"partially offset by ~35 bps pharmacy headwind related to maximum fair price regulation ◦ Transactions ex fuel: +5.1% ◦ Average ticket ex fuel: -0.3% • eCommerce …\"\n  },\n  {\n   \"n\": 2,\n   \"chunk_id\": 1023,\n   \"accession\": \"0000104169-26-000145\",\n   \"filed_at\": \"2026-08-20\",\n   \"section\": \"outlook\",\n   \"similarity\": 0.663,\n   \"url\": \"https://www.sec.gov/Archives/edgar/data/104169/000010416926000145/earningspresentationfy27.htm\",\n   \"text\": \"Third quarter The Company’s third quarter fiscal 2027 guidance is based on the following Q3 FY26 figures: Net sales: $177.8 billion, adjusted operating income1: …\"\n  },\n  \"… 외 3개\"\n ],\n \"cited\": [],\n \"model\": \"gemini-3.8-flash\",\n \"since\": \"2026-06-14\"\n}",
+   "answer": "제공된 공시에서 확인할 수 없습니다.",
+   "note": "공시에 없는 내용을 지어내지 않는지 (환각 방지)",
+   "id": "S09",
+   "title": "공시에 없는 질문",
+   "area": "B RAG",
+   "passed": 3,
+   "total": 3,
+   "result": "통과"
+  },
+  {
+   "checks": [
+    {
+     "check": "판정이 난 NVDA 매출 가이던스 존재",
+     "ok": true,
+     "detail": "(296, 'NVDA', 'revenue', 'unknown', 'FY2027Q3', Decimal('105840000000'), Decimal('110160000000'), Decimal('108000000000'), 'USD', 'above')"
+    },
+    {
+     "check": "가이던스 → 근거 문단 /evidence 200",
+     "ok": true,
+     "detail": "200"
+    },
+    {
+     "check": "근거 원문에 매출 가이던스 문장",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "가이던스 근거 연결 191/191",
+     "ok": true,
+     "detail": "191/191"
+    },
+    {
+     "check": "주요 8종목 리스크 등급",
+     "ok": false,
+     "detail": "AMZN:low, CRM:low, HD:None, LLY:low, META:medium, NVDA:low, PG:medium, WMT:low"
+    }
+   ],
+   "seconds": 0.74,
+   "request": "DB guidance·verdict·score 조회 → GET /evidence/143",
+   "response": "{\n \"guidance\": {\n  \"id\": \"296\",\n  \"ticker\": \"NVDA\",\n  \"metric\": \"revenue\",\n  \"basis\": \"unknown\",\n  \"period\": \"FY2027Q3\",\n  \"low\": \"105840000000\",\n  \"high\": \"110160000000\",\n  \"point\": \"108000000000\",\n  \"unit\": \"USD\"\n },\n \"verdict\": {\n  \"status\": \"above\",\n  \"surprise_pct\": \"7.26\"\n },\n \"evidence\": {\n  \"chunk_id\": 143,\n  \"ticker\": \"NVDA\",\n  \"accession\": \"0001045810-26-000073\",\n  \"form\": \"8-K\",\n  \"filed_at\": \"2026-08-26\",\n  \"section\": \"outlook\",\n  \"url\": \"https://www.sec.gov/Archives/edgar/data/1045810/000104581026000073/q2fy27pr.htm\",\n  \"text\": \"Outlook\\nNVIDIA’s outlook for the third quarter of fiscal 2027 is as follows:\\n• Revenue is expected to be $108.0 billion, plus or minus 2%. NVIDIA is not assumin …\"\n },\n \"risk\": [\n  {\n   \"ticker\": \"AMZN\",\n   \"grade\": \"low\",\n   \"credibility\": \"100\",\n   \"hit_rate\": \"1\",\n   \"n_judged\": \"7\",\n   \"likelihood\": \"1\",\n   \"impact\": \"1\"\n  },\n  {\n   \"ticker\": \"CRM\",\n   \"grade\": \"low\",\n   \"credibility\": \"98.4\",\n   \"hit_rate\": \"0.95\",\n   \"n_judged\": \"20\",\n   \"likelihood\": \"1\",\n   \"impact\": \"1\"\n  },\n  {\n   \"ticker\": \"HD\",\n   \"grade\": \"None\",\n   \"credibility\": \"None\",\n   \"hit_rate\": \"None\",\n   \"n_judged\": \"0\",\n   \"likelihood\": \"None\",\n   \"impact\": \"None\"\n  },\n  {\n   \"ticker\": \"LLY\",\n   \"grade\": \"low\",\n   \"credibility\": \"100\",\n   \"hit_rate\": \"1\",\n   \"n_judged\": \"3\",\n   \"likelihood\": \"1\",\n   \"impact\": \"1\"\n  },\n  {\n   \"ticker\": \"META\",\n   \"grade\": \"medium\",\n   \"credibility\": \"90.1\",\n   \"hit_rate\": \"0.818\",\n   \"n_judged\": \"11\",\n   \"likelihood\": \"3\",\n   \"impact\": \"4\"\n  },\n  {\n   \"ticker\": \"NVDA\",\n   \"grade\": \"low\",\n   \"credibility\": \"97.7\",\n   \"hit_rate\": \"0.952\",\n   \"n_judged\": \"21\",\n   \"likelihood\": \"1\",\n   \"impact\": \"1\"\n  },\n  {\n   \"ticker\": \"PG\",\n   \"grade\": \"medium\",\n   \"credibility\": \"58.3\",\n   \"hit_rate\": \"0.25\",\n   \"n_judged\": \"4\",\n   \"likelihood\": \"3\",\n   \"impact\": \"4\"\n  },\n  {\n   \"ticker\": \"WMT\",\n   \"grade\": \"low\",\n   \"credibility\": \"100\",\n   \"hit_rate\": \"1\",\n   \"n_judged\": \"5\",\n   \"likelihood\": \"1\",\n   \"impact\": \"1\"\n  }\n ]\n}",
+   "note": "C 판정·리스크 결과와 B 근거 연결이 한 줄로 이어지는지 (화면은 아직 없음, API 경로 없음)",
+   "id": "S10",
+   "title": "가이던스 → 판정 → 근거 → 리스크",
+   "area": "C·B",
+   "passed": 4,
+   "total": 5,
+   "result": "부분"
+  },
+  {
+   "checks": [
+    {
+     "check": "엔진 판정 = 독립 재계산 (금액 가이던스)",
+     "ok": true,
+     "detail": "44/44 일치"
+    },
+    {
+     "check": "판정된 가이던스 중 금액 기준 비율 50% 이상",
+     "ok": true,
+     "detail": "금액 44 / 판정 71 (성장률 % 27건은 전년 실적이 필요해 재계산 제외)"
+    },
+    {
+     "check": "NVDA FY2027Q3: 답변에 가이던스 값과 실제 값",
+     "ok": true,
+     "detail": "가이던스 ['108.0'] · 실적 ['115.8']"
+    },
+    {
+     "check": "NVDA FY2027Q3: 답변 판정 = 엔진 판정",
+     "ok": true,
+     "detail": "엔진 above · 답변 above"
+    },
+    {
+     "check": "AMZN FY2026Q3: 답변에 가이던스 값과 실제 값",
+     "ok": true,
+     "detail": "가이던스 ['197', '202'] · 실적 ['201.9', '202.0']"
+    },
+    {
+     "check": "AMZN FY2026Q3: 답변 판정 = 엔진 판정",
+     "ok": true,
+     "detail": "엔진 within · 답변 within"
+    },
+    {
+     "check": "CRM FY2027Q3: 답변에 가이던스 값과 실제 값",
+     "ok": true,
+     "detail": "가이던스 ['11.42', '11.5'] · 실적 ['11.63', '11.6']"
+    },
+    {
+     "check": "CRM FY2027Q3: 답변 판정 = 엔진 판정",
+     "ok": true,
+     "detail": "엔진 above · 답변 above"
+    }
+   ],
+   "seconds": 13.47,
+   "request": "DB verdict 재계산 + POST /ask × 3: {회사}의 {기간} {지표} 가이던스와 실제 {지표}을 비교해서, 가이던스를 상회·부합·하회 중 어디에 해당하는지 가이던스 값과 실제 값을 들어 알려주세요.",
+   "response": "{\n \"recompute\": {\n  \"amount_judged\": 44,\n  \"mismatch\": 0,\n  \"growth_excluded\": 27\n },\n \"cases\": [\n  {\n   \"ticker\": \"NVDA\",\n   \"period\": \"FY2027Q3\",\n   \"question\": \"엔비디아의 2027 회계연도 3분기 매출 가이던스와 실제 매출을 비교해서, 가이던스를 상회·부합·하회 중 어디에 해당하는지 가이던스 값과 실제 값을 들어 알려주세요.\",\n   \"guidance\": \"105.84~110.16B\",\n   \"actual\": \"115.84B\",\n   \"engine\": \"above\",\n   \"surprise_pct\": \"7.26\",\n   \"rag\": \"above\",\n   \"guidance_date\": \"2026-08-26\",\n   \"actual_date\": \"2026-12-09\",\n   \"seconds\": 14.47\n  },\n  {\n   \"ticker\": \"AMZN\",\n   \"period\": \"FY2026Q3\",\n   \"question\": \"아마존의 2026년 3분기 순매출 가이던스와 실제 순매출을 비교해서, 가이던스를 상회·부합·하회 중 어디에 해당하는지 가이던스 값과 실제 값을 들어 알려주세요.\",\n   \"guidance\": \"197.00~202.00B\",\n   \"actual\": \"201.94B\",\n   \"engine\": \"within\",\n   \"surprise_pct\": \"1.23\",\n   \"rag\": \"within\",\n   \"guidance_date\": \"2026-07-30\",\n   \"actual_date\": \"2026-10-30\",\n   \"seconds\": 15.41\n  },\n  {\n   \"ticker\": \"CRM\",\n   \"period\": \"FY2027Q3\",\n   \"question\": \"세일즈포스의 2027 회계연도 3분기 매출 가이던스와 실제 매출을 비교해서, 가이던스를 상회·부합·하회 중 어디에 해당하는지 가이던스 값과 실제 값을 들어 알려주세요.\",\n   \"guidance\": \"11.42~11.50B\",\n   \"actual\": \"11.63B\",\n   \"engine\": \"above\",\n   \"surprise_pct\": \"1.48\",\n   \"rag\": \"above\",\n   \"guidance_date\": \"2026-08-26\",\n   \"actual_date\": \"2026-12-03\",\n   \"seconds\": 10.52\n  }\n ]\n}",
+   "answer": "엔비디아의 2027 회계연도 3분기 실제 매출은 $115.8 billion(또는 $115,844 million)을 기록하여 가이던스를 상회했습니다 [3][4]. 회사가 2026년 8월 26일 공시를 통해 제시했던 2027 회계연도 3분기 매출 가이던스는 $108.0 billion, ± 2%였습니다 [1]. 2026년 11월 17일 발표된 실제 매출 $115.8 billion은 가이던스 상단($110.16 billion)을 넘어선 수치에 해당합니다 [1][3].",
+   "verify": [
+    {
+     "ticker": "NVDA",
+     "period": "FY2027Q3",
+     "question": "엔비디아의 2027 회계연도 3분기 매출 가이던스와 실제 매출을 비교해서, 가이던스를 상회·부합·하회 중 어디에 해당하는지 가이던스 값과 실제 값을 들어 알려주세요.",
+     "guidance": "105.84~110.16B",
+     "actual": "115.84B",
+     "engine": "above",
+     "surprise_pct": "7.26",
+     "rag": "above",
+     "guidance_date": "2026-08-26",
+     "actual_date": "2026-12-09",
+     "answer": "엔비디아의 2027 회계연도 3분기 실제 매출은 $115.8 billion(또는 $115,844 million)을 기록하여 가이던스를 상회했습니다 [3][4]. 회사가 2026년 8월 26일 공시를 통해 제시했던 2027 회계연도 3분기 매출 가이던스는 $108.0 billion, ± 2%였습니다 [1]. 2026년 11월 17일 발표된 실제 매출 $115.8 billion은 가이던스 상단($110.16 billion)을 넘어선 수치에 해당합니다 [1][3].",
+     "seconds": 14.47
+    },
+    {
+     "ticker": "AMZN",
+     "period": "FY2026Q3",
+     "question": "아마존의 2026년 3분기 순매출 가이던스와 실제 순매출을 비교해서, 가이던스를 상회·부합·하회 중 어디에 해당하는지 가이던스 값과 실제 값을 들어 알려주세요.",
+     "guidance": "197.00~202.00B",
+     "actual": "201.94B",
+     "engine": "within",
+     "surprise_pct": "1.23",
+     "rag": "within",
+     "guidance_date": "2026-07-30",
+     "actual_date": "2026-10-30",
+     "answer": "아마존의 2026년 3분기 실제 순매출은 $201.9 billion을 기록하여 가이던스 범위인 $197.0 billion~$202.0 billion에 부합했습니다 [2][3]. 회사는 2026년 7월 공시를 통해 2026년 3분기 순매출이 $197.0 billion과 $202.0 billion 사이(2025년 3분기 대비 9%~12% 성장)가 될 것으로 예상했습니다 [2][5]. 이후 2026년 10월 29일 발표된 2026년 3분기 실제 순매출은 2025년 3분기의 $180.2 billion 대비 12% 증가한 $201.9 billion으로 집계되었습니다 [3]. 이에 따라 실제 순매출($201.9 billion)은 가이던스 상단 범위 내에 머물며 가이던스에 부합하는 결과를 나타냈습니다 [2][3].",
+     "seconds": 15.41
+    },
+    {
+     "ticker": "CRM",
+     "period": "FY2027Q3",
+     "question": "세일즈포스의 2027 회계연도 3분기 매출 가이던스와 실제 매출을 비교해서, 가이던스를 상회·부합·하회 중 어디에 해당하는지 가이던스 값과 실제 값을 들어 알려주세요.",
+     "guidance": "11.42~11.50B",
+     "actual": "11.63B",
+     "engine": "above",
+     "surprise_pct": "1.48",
+     "rag": "above",
+     "guidance_date": "2026-08-26",
+     "actual_date": "2026-12-03",
+     "answer": "세일즈포스의 2027 회계연도 3분기 실제 매출은 $11.6 billion으로, 회사가 제시했던 가이던스를 상회했습니다 [1][3]. 2026년 8월 26일 공시된 2027 회계연도 3분기 GAAP 매출 가이던스는 $11.42 - $11.5 billion이었습니다 [1]. 이후 2026년 12월 2일 발표된 해당 분기 실제 매출은 $11.6 billion을 기록하여 가이던스 상단인 $11.5 billion을 넘어섰습니다 [1][3].",
+     "seconds": 10.52
+    }
+   ],
+   "note": "핵심: 가이던스 목표치와 이후 실적이 일치하는지 (엔진 판정과 질의응답이 같은 결론인지)",
+   "id": "S11",
+   "title": "가이던스 대비 실적 확인",
+   "area": "C·B 핵심",
+   "passed": 8,
+   "total": 8,
+   "result": "통과"
+  }
+ ]
+}
