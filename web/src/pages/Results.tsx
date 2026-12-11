@@ -65,7 +65,7 @@ export default function Results({ report, onEvidence }: { report: CompanyReport;
       {risk.as_of && <span className="small muted sp">판정 기준일 {risk.as_of} · 규칙 v1</span>}</div>
     <div className="kp">
       {risk.risk_status === "graded" ? <>
-        <div><span>판정된 가이던스</span><b>{risk.n_judged}건</b></div>
+        <div><span>판정 수 (발표 기준)</span><b>{risk.n_judged}건</b></div>
         <div><span>적중률</span><b>{pct1(risk.hit_rate)}</b></div>
         <div><span>신뢰도</span><b>{risk.credibility ?? "—"}</b></div>
         <div><span>가이던스 성향</span><b>{risk.style ? STYLE[risk.style] ?? risk.style : "판정 3건 미만"}</b></div>
@@ -89,6 +89,8 @@ export default function Results({ report, onEvidence }: { report: CompanyReport;
                 <div className="small muted">{g.verdict.distance_grade ? DISTANCE[g.verdict.distance_grade] : NOTE[g.verdict.status]}</div></td>
             </tr>)}</tbody>
         </table></div>}
+        {guidance.some((g) => g.history.length > 1) && <div className="small muted">
+          같은 가이던스를 여러 번 발표한 경우 표에는 가장 최근 발표값 한 줄로 묶어 보여 줍니다. 위의 판정 수·적중률·신뢰도는 발표마다 집계한 값입니다.</div>}
         {sel && <>
           <div><b>선택한 가이던스: {sel.metric_label} {sel.period_label}</b>
             {hasEvidence(sel) && <> · <button className="link" onClick={() => openEvidence(sel)}>근거 원문</button></>}</div>
