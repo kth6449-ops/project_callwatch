@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CallWatch 서비스 출력 데이터 명세 v1.0</title>
+<title>CallWatch 서비스 출력 데이터 명세 v1.1</title>
 <meta name="claude:search" content="CallWatch 서비스가 화면과 외부에 제공하는 출력 데이터 전체를 정리한 명세 v1.0이다. 종목과 서비스 상태, 가이던스, 판정, 신뢰도와 리스크(판정 대기 사유 포함), 실적, 주가, 공시, 검색·질의응답·근거 API, 운영 데이터의 필드와 값, 범위, 제공 방식, 예시와 화면 용도를 담았고, UI를 위한 API 경로 제안과 결정 사항을 포함한다.">
 <style>
 /* v3.0: v2.0 레이아웃을 그대로 쓰고 '병합 대기'·'이관' 상태를 더했다.
@@ -150,7 +150,7 @@ footer{border-top:1px solid var(--line);padding-top:20px;font-size:13.5px;color:
 <body>
 <div class="shell">
 <aside class="side">
-  <div class="svc">CallWatch<br>출력 데이터 명세 v1.0</div>
+  <div class="svc">CallWatch<br>출력 데이터 명세 v1.1</div>
   <nav aria-label="목차"><ol class="toc" id="toc">
     <li><a href="#overview"><span class="n">01</span>개요</a></li>
     <li><a href="#map"><span class="n">02</span>한눈에 보기</a></li>
@@ -173,7 +173,7 @@ footer{border-top:1px solid var(--line);padding-top:20px;font-size:13.5px;color:
 <main class="main">
 <header class="dochead">
   <div class="meta">
-    <span>문서ID <b>BSL-CW-OUT-001</b></span><span>버전 <b>v1.0</b></span><span>상태 <b>DRAFT</b> (UI 착수용)</span>
+    <span>문서ID <b>BSL-CW-OUT-001</b></span><span>버전 <b>v1.1</b></span><span>상태 <b>DRAFT</b> (UI 착수용)</span>
     <span>작성일 <b>2026-12-11</b></span><span>데이터 기준 <b>2026-12-11 공용 DB</b></span>
   </div>
   <h1>CallWatch 서비스 출력 데이터 명세</h1>
@@ -272,7 +272,8 @@ footer{border-top:1px solid var(--line);padding-top:20px;font-size:13.5px;color:
     </tbody></table></div>
   <ul class="small">
     <li>성장률 가이던스는 <span class="mono">value_type = growth</span>, <span class="mono">unit = %</span>다. 예: HD FY2026 매출 성장률 2.5~4.5%.</li>
-    <li>같은 가이던스가 보도자료·발표자료에서 겹쳐 여러 번 저장된 경우가 있다(예: HD 9건 중 서로 다른 것은 3건). 화면에서는 <span class="mono">metric · basis · period_label · value_low · value_high</span>가 같은 행을 하나로 묶어 보여 주는 것을 권한다. 근본 수정은 C에 요청한다.</li>
+    <li><strong>같은 가이던스의 재확인.</strong> 회사가 다음 분기 실적 발표에서 같은 가이던스를 그대로 유지하면(“maintains”, “reaffirms”) 발표마다 한 행씩 저장된다. 191건 중 서로 다른 가이던스는 167건이고, 16묶음 40행이 이렇게 반복된 것이다(예: HD FY2026 3종류를 2/24·5/19·8/18에 반복 → 9행). 중복 오류가 아니라 “언제 유지했는가”를 담은 기록이다. 화면은 <span class="mono">metric · basis · period_label</span>로 묶어 한 가이던스의 발표 이력(최초 → 유지 → 상향·하향)으로 보여 준다. 값이 바뀐 발표(예: CRM FY2027 매출 2/25 $45.8~46.2B → 5/27 $45.9~46.2B → 8/26 $46.1~46.4B)도 같은 묶음의 이력이다.</li>
+    <li>알려진 추출 한계: “slightly under 12%”와 “slightly above 12%”가 모두 12~12로 저장되는 등 근사 표현은 값이 뭉개진다(CRM 구독 매출 성장률, 판정은 참고).</li>
   </ul>
 </section>
 
@@ -304,7 +305,7 @@ footer{border-top:1px solid var(--line);padding-top:20px;font-size:13.5px;color:
   <ul class="small">
     <li>기준 실적은 최초 보고값이다. 성장률은 전년 같은 기간 최초 보고값으로, 이익률은 이익 ÷ 매출 × 100으로 계산한다.</li>
     <li>금액 가이던스 판정 44건은 독립 재계산과 모두 일치했다(시나리오 테스트 S11).</li>
-    <li><strong>대기·참고의 가이던스별 사유</strong>는 엔진이 계산하지만 DB에 저장하지 않는다. 화면에 "왜 대기인가"를 보이려면 <span class="mono">verdict</span>에 사유 열을 추가해야 한다(14장 결정 3).</li>
+    <li><strong>대기·참고의 가이던스별 사유</strong>는 엔진이 계산하지만 아직 DB에 저장하지 않는다. 저장하고 함께 제공하기로 정했다(14장 결정 3, C 요청 R-023). 저장 전까지 화면은 위 규칙 표의 일반 설명을 쓴다.</li>
   </ul>
   <pre class="ex">{ "guidance_id": 296, "status": "above", "actual_id": 194419, "surprise_pct": 7.26,
   "distance_grade": 5, "progress_pct": null, "evidence_chunk_ids": [143],
@@ -358,7 +359,7 @@ footer{border-top:1px solid var(--line);padding-top:20px;font-size:13.5px;color:
   <pre class="ex">{ "ticker": "HD", "risk_status": "pending", "risk_grade": null, "n_judged": 0,
   "risk_reason": "판정 대기 — 판정 가능한 가이던스가 아직 없습니다. 가이던스 3건 중 1건은 실적 발표 대기(FY2026 매출 성장률, 2027-01-31 종료 후 발표), 2건은 판정 제외 지표(영업이익률, 비GAAP 영업이익률)입니다.",
   "counts": { "guidance": 3, "pending": 1, "reference": 2, "judged": 0 } }</pre>
-  <p class="small muted" style="margin-top:8px">DB 원본 기준으로는 9건(대기 3 · 참고 6)이다. 같은 가이던스가 문서마다 겹쳐 저장된 것이라, 화면에는 묶은 수를 쓰는 것을 권한다(04장).</p>
+  <p class="small muted" style="margin-top:8px">DB 원본 기준으로는 9건(대기 3 · 참고 6)이다. 같은 가이던스 3종류를 2/24·5/19·8/18 실적 발표에서 반복(재확인)한 것이라, 사유 문구에는 묶은 수를 쓴다(04장).</p>
 </section>
 
 <section id="actual">
@@ -502,10 +503,10 @@ footer{border-top:1px solid var(--line);padding-top:20px;font-size:13.5px;color:
   <div class="tablebox"><table>
     <thead><tr><th>#</th><th>결정</th><th>권고</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>위 API 경로를 누가 만드는가 (API 앱은 B, 판정 데이터는 C)</td><td>데이터를 아는 C가 리포트·리스크, B가 종목 검색·실적·주가. 응답 모양은 COLLAB 3.3에 먼저 적는다</td></tr>
-      <tr><td>2</td><td>화면 기술</td><td>기획서 스택(React + Vite, Vercel). 배포 후 API의 <span class="mono">CORS_ORIGINS</span>에 화면 주소 등록</td></tr>
-      <tr><td>3</td><td>가이던스별 대기·참고 사유를 DB에 저장할지 (<span class="mono">verdict</span>에 사유 열)</td><td>저장한다. 엔진이 이미 계산하는 <span class="mono">note</span>를 남기기만 하면 된다. 테이블 변경이므로 COLLAB에 먼저 올리고 C 동의</td></tr>
-      <tr><td>4</td><td>겹쳐 저장된 가이던스 처리</td><td>데모는 API에서 묶어 보여 주고, 근본 수정은 C에 요청</td></tr>
+      <tr><td>1</td><td>위 API 경로를 누가 만드는가</td><td><strong>확정 (12-11)</strong>: UI를 만드는 사람이 필요한 API를 같은 앱에 구현한다. 응답 모양은 COLLAB 3.3에 먼저 적는다</td></tr>
+      <tr><td>2</td><td>화면 기술</td><td><strong>확정 (12-11)</strong>: Vercel 배포. 배포 후 API의 <span class="mono">CORS_ORIGINS</span>에 화면 주소 등록</td></tr>
+      <tr><td>3</td><td>가이던스별 대기·참고 사유를 DB에 저장할지</td><td><strong>확정 (12-11)</strong>: 저장하고 API로 함께 제공한다. 엔진의 <span class="mono">note</span>를 <span class="mono">verdict</span>에 남기도록 C에 요청(COLLAB R-023)</td></tr>
+      <tr><td>4</td><td>재확인된 가이던스를 신뢰도에서 어떻게 셀지 (지금은 발표마다 따로 판정·집계되어 CRM 20건 중 2건, LLY 3건 중 1건, PG 4건 중 1건이 같은 가이던스의 반복)</td><td>행은 지우지 않는다(유지·상향·하향 이력의 원천, C-2). 신뢰도·적중률은 같은 지표·기준·기간을 1건으로 세고, 그 기간 실적 발표 직전의 마지막 가이던스로 판정한다. C와 합의 필요</td></tr>
     </tbody></table></div>
 </section>
 
@@ -515,6 +516,7 @@ footer{border-top:1px solid var(--line);padding-top:20px;font-size:13.5px;color:
   <div class="tablebox"><table>
     <thead><tr><th>버전</th><th>날짜</th><th>변경</th></tr></thead>
     <tbody>
+      <tr><td>v1.1</td><td>2026-12-11</td><td>"겹쳐 저장된 가이던스"를 바로잡음: 문서 간 중복이 아니라 다음 실적 발표에서의 재확인(유지) 기록. 화면은 발표 이력으로 묶고, 신뢰도 집계 방식은 결정 4로. 결정 1~3 확정 반영(14장)</td></tr>
       <tr><td>v1.0</td><td>2026-12-11</td><td>최초 작성. 출력 데이터 9종의 필드·값·범위·제공 방식·예시, 리스크 상태와 판정 대기 사유 규칙, 화면 표기, UI용 API 경로 제안</td></tr>
     </tbody></table></div>
 </section>
