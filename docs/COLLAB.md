@@ -16,7 +16,7 @@
 | A 데이터 수집·저장 | 송수원 | `feat/collect`, `fix/*` | A-1~A-5 완료. A-5: 12-10 예약 실행(job_run #18~#20, 07:17 예정이 19:29에 실행) 사람 개입 없이 success. 관문 1 조건부 통과(기록 `7_진행현황_공유/관문1_확인기록_20261210.md`). PR 대기: #14(TXSE·ETF), `feat/migration-005`(R-018) | 005는 DB 용량 확인 후 병합(R-021) | 12-10 |
 | B AI 추출·검색 | Graham | `feat/embedding` | **데모 전 범위 완료**: 1~7단계, API(`/search`·`/ask`·`/evidence`) Render 배포. 문단 23,697개, 가이던스 근거 연결 191건, 평가 Hit@5 0.90·MRR 0.817, 모델 비교(PR #23) | 데모 후: 평가 세트 확장, 새 공시 문단화 자동화(R-015) | 12-10 |
 | C 판정·리스크 | 송수원 | `feat/engine` (PR #13) | G-1 가이던스 적재, C-1 판정·진행률, C-3 리스크 등급 완료. Supabase 주요 8종목: 가이던스 191, 판정 상회 40·부합 25·하회 6·대기 32·참고 88, score 8종목. 판정에 근거 문단 연결(`evidence_chunk_ids`). C-2 수정 이력은 회복안대로 기한 후 | 다음: 정기 수집 뒤 엔진 자동 실행, HD 가이던스 보완(판정 0건), S&P 500 확대(팀 결정) | 12-10 |
-| D 서비스·UI | 미정 | `feat/api`, `feat/web` | | | |
+| D 서비스·UI | Graham (구현 Claude) | `feat/api`, `feat/web` | 12-12: 화면설계서 BSL-CW-UI-001 v1.0. API 경로 5개(`/tickers`·`/companies/{ticker}`·`/portfolio`·`/actuals`·`/status`, 3.4)와 화면 5개(React + Vite) PR | 병합 후 Render 재배포, Vercel 배포, `CORS_ORIGINS` 등록 | 12-12 |
 
 ## 2. 요청
 
@@ -119,6 +119,44 @@ GET  /health → { "status": "ok" }
 - 화면 표시 제안: 답변의 `[n]`을 누르면 `sources[n-1].text`와 `url`(SEC 원문). 가이던스 화면은 `source_chunk_id`로 `/evidence` 호출
 - 배포 시 `.env`의 `CORS_ORIGINS`에 화면 주소(쉼표 구분). 비우면 모두 허용
 
+### 3.4 종목·포트폴리오 API (D ↔ 화면) · 구현 (12-12, `feat/api`)
+
+화면설계서(BSL-CW-UI-001) 10장의 경로다. `app/api/routes/companies.py`, 응답 모양은 `app/api/schemas.py`. DB를 읽기만 하고 C 엔진 코드를 import하지 않는다(verdict·score 테이블을 그대로 읽는다).
+
+```
+GET  /tickers?q=nv&limit=10
+  → { "q", "results": [{ "ticker", "exchange", "cik", "name", "service_status", "service_reason",
+                         "guidance_grade", "is_featured" }] }
+
+GET  /companies/{ticker}
+  → { "company": {종목}, "risk": {리스크}, "guidance": [{ "guidance_id", "metric", "metric_label", "direction",
+        "basis", "segment", "period_label", "period_start", "period_end", "value_type", "value_low", "value_high",
+        "value_point", "unit", "quote", "announced_at", "source_accession", "source_chunk_id", "source_url",
+        "history": [{ "guidance_id", "announced_at", "value_low", "value_high", "value_point", "source_chunk_id", "change" }],
+        "verdict": { "status", "surprise_pct", "distance_grade", "progress_pct", "evidence_chunk_ids", "judged_at",
+                     "actual_value", "actual_form", "actual_filed_at" } }] }
+
+POST /portfolio  { "tickers": ["NVDA", "HD", "AAPL"] }        # 1~20개
+  → { "as_of", "holdings": [{ "ticker", "found", "company": {종목}|null, "risk": {리스크} }],
+      "summary": { "high", "medium", "low", "pending", "not_covered" } }
+
+GET  /companies/{ticker}/actuals?metric=revenue&n=8
+  → { "ticker", "metric", "metric_label", "unit", "points": [{ "fiscal_year", "fiscal_period", "period_end", "value", "unit" }] }
+
+GET  /status → { "status": "ok", "as_of", "last_collected_at" }
+
+{리스크} = { "risk_status": graded|pending|not_covered, "risk_grade", "risk_reason", "as_of", "credibility", "hit_rate",
+             "n_judged", "style", "risk_likelihood", "risk_impact", "counts" }
+```
+
+- `metric_label`은 한국어 지표 이름이다. 성장률 가이던스(`value_type = growth`)는 "매출 성장률"처럼 붙인다
+- **가이던스 묶음**: 같은 `metric · basis · segment · period_label · unit`(성장률 여부 포함) 행을 하나로 묶는다. 같은 기간의 금액 가이던스와 성장률 가이던스는 따로 둔다. 값과 판정은 가장 최근 발표 행의 것이고, `history`는 발표 순이다. `change`: `first` 최초 · `maintain` 유지 · `up` 상향 · `down` 하향(범위 가운데 값 비교) · `changed` 범위만 바뀜
+- **리스크 상태**: 서비스 대상이면서 주요 종목이고 `n_judged > 0`이면 `graded`, 주요 종목인데 판정 0건이면 `pending`과 사유 문구(명세 06장 규칙, 묶은 가이던스 수 기준), 그 밖은 `not_covered`와 사유(`service_reason` 또는 "판정·리스크는 주요 종목만 제공합니다…")
+- **`actual_value`**: 가이던스와 같은 단위의 실적 값. 금액·EPS는 `actual.value`, 성장률·이익률은 판정의 `surprise_pct`에서 되돌린다(성장률 = 가운데 값 + %p, 그 밖 = 가운데 값 × (1 + %))
+- **실적 추이**: 최초 보고값 중 기간 80~100일인 분기 값만. 12개월 합계가 FY로 저장된 행(R-023)은 빠진다
+- **포트폴리오 점수**: `portfolio_score(cur, owner)`는 쓰지 않았다(엔진이 main에 없고 `portfolio_holding`에 써야 한다). 화면은 등급별 종목 수(`summary`)를 보여 준다. 비중 가중 점수가 필요하면 C와 협의
+- 없는 종목은 `/companies`가 404, `/portfolio`는 `found: false`로 돌려준다
+
 ## 4. 미확인·결정 대기
 
 | ID | 질문 | 결정할 사람 | 기한 | 권고 |
@@ -183,6 +221,18 @@ GET  /health → { "status": "ok" }
 - 엔진 실행(`backend/`): `python -m app.engine.load_guidance --featured` → (B) `python -m app.pipeline.link_guidance` → `python -m app.engine.judge --featured` → `python -m app.engine.score --featured`. `--dry-run --report 파일.md`로 검토표
 - 다시 시작할 곳(12-11): 금요일 예약 수집 확인 → `collect.yml`에 엔진 단계 연결 → HD 가이던스 보완(판정 0건) → R-013 → 005 병합 여부(용량, R-021) → 팀 결정 시 미조사 분류·제한 기업 실적·S&P 500 엔진 확대
 - 데모 후: R-017 비밀번호 교체, R-023 수집기 수정, R-019 ③(sha 차이 원인), DART 키 재발급, `fix/sec-diagnostic` 브랜치 삭제
+
+### D파트 (Graham, 구현 Claude) · 12-12 새벽
+
+- PR #28(`feat/api`: API 경로 5개, 3.4)과 PR #29(`feat/web`: 화면 5개, 화면설계서 v1.0)가 열려 있다. 둘 다 실제 Supabase 데이터와 실제 `/ask` 응답으로는 확인하지 못했다
+- **다시 시작할 곳**
+  1. `feat/api`를 받아 `python backend/scripts/check_api.py` 실행. 주요 종목의 리스크·가이던스 묶음·판정 분포가 출력 데이터 명세 06장 표와 맞는지, "확인 필요" 목록에 무엇이 나오는지 본다
+  2. `cd backend && uvicorn app.api.main:app --reload` → `/docs`에서 `/companies/NVDA`, `/companies/HD`, `/portfolio` 호출
+  3. #28 병합 → Render 자동 재배포 → 배포 주소의 `/status` 확인
+  4. `cd web && cp .env.example .env.local && npm install && npm run dev`로 화면 확인 (`web/README.md`)
+  5. #29 병합 → Vercel(Root Directory `web`, `VITE_API_URL`) → 화면 주소를 Render `CORS_ORIGINS`에 등록
+  6. 화면에서 주요 8종목, HD(판정 대기), AAPL(제한 서비스), 목록에 없는 티커 확인 → 리허설
+- 남은 결정: 인사이트·대응 문구(화면설계서 09장) 팀 검토, 포트폴리오 가중 점수(`portfolio_score`)를 쓸지(3.4), 주가 반응 그래프
 
 ### B파트 (Graham) · 12-10 저녁
 
