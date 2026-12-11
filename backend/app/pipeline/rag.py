@@ -22,6 +22,18 @@ GEN_MODEL = "gemini-3.8-flash"
 SINCE_MONTHS = 6              # 결정 (12-10): 기본 검색 범위 최근 6개월. eval MRR 0.650 → 0.817
 OUTLOOK_FIRST = 2             # 전망 질문이면 outlook 구간 상위 2개를 앞에 둔다. 가이던스 MRR 0.909 → 0.955
 FORWARD = re.compile(r"가이던스|전망|예상|계획|outlook|guidance|expect|forecast|plan", re.I)
+# 가이던스 대비 실적을 묻는 질문: 가이던스(outlook)와 실적(results)을 둘 다 자료에 넣어야 비교할 수 있다 (S11, 12-10)
+VERIFY = re.compile(r"실제|실적|달성|비교|상회|하회|부합|미달|actual|beat|miss|versus|vs\.?", re.I)
+RESULTS_FIRST = 2
+
+
+def results_query(question: str) -> str:
+    """실적 구간 검색용 질문: 지시문과 '가이던스와 … 비교' 표현을 빼고 '실적 결과'를 붙인다.
+    비교 질문 그대로 검색하면 가이던스 문장과 표가 위로 와서 실제 실적 문장을 놓친다(AMZN 3분기, 12-10)."""
+    q = re.split(r"[,.?]", question)[0]
+    q = re.sub(r"가이던스(와|과)?\s*", "", q)
+    q = re.sub(r"(을|를)?\s*비교해(서|\s*주세요)?", "", q)
+    return q.strip() + " 실적 결과"
 MAX_RETRIES = 4
 BASE_WAIT = 2
 
@@ -76,11 +88,14 @@ def cited_numbers(text: str, n_sources: int) -> list[int]:
 
 def retrieve(question: str, ticker: str, k: int, sections: list[str] | None, since: date | None) -> list[dict]:
     """전망을 묻는 질문이면 outlook 구간 상위 OUTLOOK_FIRST개를 앞에 두고 전체 구간 결과로 채운다.
-    outlook만 보면 경영진 발언 속 전망(quote)을 놓치고, 전체만 보면 실적 표가 가이던스를 밀어낸다."""
+    outlook만 보면 경영진 발언 속 전망(quote)을 놓치고, 전체만 보면 실적 표가 가이던스를 밀어낸다.
+    가이던스와 실적을 비교하는 질문이면 results 구간 상위 RESULTS_FIRST개도 앞에 둔다."""
     hits = search(question, ticker, k=k, sections=sections, since=since)
     if sections or not FORWARD.search(question):
         return hits
     first = search(question, ticker, k=OUTLOOK_FIRST, sections=["outlook"], since=since)
+    if VERIFY.search(question):        # 가이던스 대비 실적: 실적 구간 상위도 앞에 둔다
+        first += search(results_query(question), ticker, k=RESULTS_FIRST, sections=["results"], since=since)
     merged, seen = [], set()
     for h in first + hits:
         if h["id"] not in seen:
