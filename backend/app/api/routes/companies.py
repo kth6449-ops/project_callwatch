@@ -117,10 +117,13 @@ def load_guidance(cur, cik: str) -> list[dict]:
 
 
 def group_guidance(rows: list[dict]) -> list[dict]:
-    """같은 지표·기준·부문·기간의 행을 한 묶음으로. 값과 판정은 가장 최근 발표 행의 것, history는 발표 순."""
+    """같은 지표·기준·부문·기간의 행을 한 묶음으로. 값과 판정은 가장 최근 발표 행의 것, history는 발표 순.
+    같은 기간의 금액 가이던스와 성장률 가이던스(예: 매출 $46B와 매출 성장률 9%)는 서로 다른 가이던스이므로
+    단위와 성장률 여부도 묶음 기준에 넣는다."""
     groups: dict[tuple, list[dict]] = {}
     for r in rows:
-        groups.setdefault((r["metric"], r["basis"], r["segment"], r["period_label"]), []).append(r)
+        key = (r["metric"], r["basis"], r["segment"], r["period_label"], r["unit"], r["value_type"] == "growth")
+        groups.setdefault(key, []).append(r)
     out = []
     for rs in groups.values():
         rs.sort(key=lambda r: (r["announced_at"], r["id"]))

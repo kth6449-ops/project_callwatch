@@ -63,11 +63,14 @@ def main(argv: list[str]) -> int:
         if argv:
             tickers = [t.upper() for t in argv]
         else:
-            cur.execute("select ticker from v_ticker_search where is_featured order by ticker")
-            tickers = [r[0] for r in cur.fetchall()] + ["AAPL", "QQQ"]
+            # 한 회사에 티커가 여럿이면(META·METAM) 짧은 것 하나만
+            cur.execute("select distinct on (cik) ticker from v_ticker_search where is_featured "
+                        "order by cik, length(ticker), ticker")
+            tickers = sorted(r[0] for r in cur.fetchall()) + ["AAPL", "QQQ"]
 
         print("\n2. 종목 리포트")
         issues: list[str] = []
+        total_rows = total_groups = 0
         for t in tickers:
             c = co.get_ticker(cur, t)
             if c is None:
@@ -80,14 +83,26 @@ def main(argv: list[str]) -> int:
             dist = Counter(g["verdict"]["status"] for g in groups)
             cur.execute("select count(*) from actual where cik = %s and metric = 'revenue' and is_first_reported "
                         "and duration_days between 80 and 100", (c["cik"],))
+            n_rev = cur.fetchone()[0]
+            cur.execute("select count(*), count(*) filter (where v.status in ('above', 'within', 'below')) "
+                        "from guidance g left join verdict v on v.guidance_id = g.id and v.is_current where g.cik = %s",
+                        (c["cik"],))
+            n_rows, n_judged_rows = cur.fetchone()
+            total_rows += n_rows
+            total_groups += len(groups)
             grade = risk["risk_grade"] or risk["risk_status"]
             print(f"   {t:6} {c['service_status']:8} 리스크 {grade:11} 신뢰도 {risk['credibility'] or '-':>5} "
                   f"가이던스 {len(groups):3}묶음 "
                   f"(상회 {dist['above']} 부합 {dist['within']} 하회 {dist['below']} 대기 {dist['pending']} 참고 {dist['reference']}) "
-                  f"이력 있는 묶음 {sum(len(g['history']) > 1 for g in groups)} · 분기 매출 {cur.fetchone()[0]}행")
+                  f"이력 있는 묶음 {sum(len(g['history']) > 1 for g in groups)} · 분기 매출 {n_rev}행")
+            if covered:
+                print(f"          원본 {n_rows}행(판정된 행 {n_judged_rows}, score.n_judged {risk['n_judged']}) → {len(groups)}묶음"
+                      f"(판정된 묶음 {dist['above'] + dist['within'] + dist['below']})")
             if risk["risk_status"] != "graded":
                 print(f"          사유: {risk['risk_reason']}")
             issues += problems(t, groups)
+
+        print(f"   합계: 원본 {total_rows}행 → {total_groups}묶음 (명세 v1.1 기준 191행, 서로 다른 가이던스 167건)")
 
         print(f"\n3. 확인 필요 {len(issues)}건")
         for line in issues[:60]:

@@ -46,6 +46,15 @@ def test_reaffirmed_and_raised_rows_become_one_group_with_history():
     assert g["metric_label"] == "매출" and g["direction"] == 1
 
 
+def test_amount_and_growth_guidance_for_same_period_stay_separate():
+    rows = [row(1, date(2026, 2, 25), 45.8e9, 46.2e9), row(2, date(2026, 5, 27), 45.9e9, 46.2e9),
+            row(3, date(2026, 2, 25), 9, 10, value_type="growth", unit="%"),
+            row(4, date(2026, 5, 27), 9, 10, value_type="growth", unit="%")]
+    groups = co.group_guidance(rows)
+    assert sorted((g["metric_label"], g["unit"], [h["change"] for h in g["history"]]) for g in groups) == [
+        ("매출", "USD", ["first", "up"]), ("매출 성장률", "%", ["first", "maintain"])]
+
+
 def test_change_labels():
     a = row(1, date(2026, 2, 24), 2.5, 4.5)
     assert co._change(a, row(2, date(2026, 5, 19), 2.5, 4.5)) == "maintain"

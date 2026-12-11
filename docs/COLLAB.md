@@ -148,7 +148,7 @@ GET  /status → { "status": "ok", "as_of", "last_collected_at" }
 ```
 
 - `metric_label`은 한국어 지표 이름이다. 성장률 가이던스(`value_type = growth`)는 "매출 성장률"처럼 붙인다
-- **가이던스 묶음**: 같은 `metric · basis · segment · period_label` 행을 하나로 묶는다. 값과 판정은 가장 최근 발표 행의 것이고, `history`는 발표 순이다. `change`: `first` 최초 · `maintain` 유지 · `up` 상향 · `down` 하향(범위 가운데 값 비교) · `changed` 범위만 바뀜
+- **가이던스 묶음**: 같은 `metric · basis · segment · period_label · unit`(성장률 여부 포함) 행을 하나로 묶는다. 같은 기간의 금액 가이던스와 성장률 가이던스는 따로 둔다. 값과 판정은 가장 최근 발표 행의 것이고, `history`는 발표 순이다. `change`: `first` 최초 · `maintain` 유지 · `up` 상향 · `down` 하향(범위 가운데 값 비교) · `changed` 범위만 바뀜
 - **리스크 상태**: 서비스 대상이면서 주요 종목이고 `n_judged > 0`이면 `graded`, 주요 종목인데 판정 0건이면 `pending`과 사유 문구(명세 06장 규칙, 묶은 가이던스 수 기준), 그 밖은 `not_covered`와 사유(`service_reason` 또는 "판정·리스크는 주요 종목만 제공합니다…")
 - **`actual_value`**: 가이던스와 같은 단위의 실적 값. 금액·EPS는 `actual.value`, 성장률·이익률은 판정의 `surprise_pct`에서 되돌린다(성장률 = 가운데 값 + %p, 그 밖 = 가운데 값 × (1 + %))
 - **실적 추이**: 최초 보고값 중 기간 80~100일인 분기 값만. 12개월 합계가 FY로 저장된 행(R-023)은 빠진다
