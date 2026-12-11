@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CallWatch UI 디자인·화면설계서 v1.0</title>
+<style>
+/* 레이아웃: 왼쪽 고정 목차(스크롤 연동) + 오른쪽 본문. 좁은 화면에서는 목차가 상단 가로 목록으로 바뀐다.
+   판정 상태색(이행/부분/미이행/보류)은 강조색과 분리. */
+:root{
+  --bg:#f5f6f9; --surface:#ffffff; --ink:#151a26; --muted:#586173; --line:#dde1e9;
+  --accent:#2b3f9e; --accent-soft:#e8ebf8;
+  --ok:#17735a; --ok-bg:#e0f2eb; --warn:#8f5b00; --warn-bg:#fbeed3;
+  --bad:#b0302b; --bad-bg:#fae2e0; --hold:#586173; --hold-bg:#ebedf2;
+  --display:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --body:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#10131a; --surface:#181c26; --ink:#e8ebf2; --muted:#9ba4b6; --line:#2c3242;
+    --accent:#98a8ff; --accent-soft:#222a4a;
+    --ok:#62d1b0; --ok-bg:#12332a; --warn:#f0bd5e; --warn-bg:#3a2c0e;
+    --bad:#f28d87; --bad-bg:#3d1a18; --hold:#9ba4b6; --hold-bg:#262b38;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#10131a; --surface:#181c26; --ink:#e8ebf2; --muted:#9ba4b6; --line:#2c3242;
+  --accent:#98a8ff; --accent-soft:#222a4a;
+  --ok:#62d1b0; --ok-bg:#12332a; --warn:#f0bd5e; --warn-bg:#3a2c0e;
+  --bad:#f28d87; --bad-bg:#3d1a18; --hold:#9ba4b6; --hold-bg:#262b38;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.7}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{text-wrap:balance;margin:0}
+h1{font-family:var(--display);font-size:clamp(26px,3.8vw,38px);line-height:1.25;font-weight:700}
+h2{font-family:var(--display);font-size:24px;font-weight:700;line-height:1.35}
+h3{font-size:17px;font-weight:600}
+p{margin:0;max-width:none}
+ul,ol{margin:0;padding-left:20px;max-width:none}
+li+li{margin-top:4px}
+.mono{font-family:var(--mono);font-size:13px}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+
+/* 전체 골격 */
+.shell{max-width:1240px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;align-items:start}
+.side{position:sticky;top:0;max-height:100vh;overflow-y:auto;padding:28px 0 28px}
+.side .svc{font-family:var(--display);font-weight:700;font-size:15px;line-height:1.4;padding-bottom:14px;margin-bottom:12px;border-bottom:2px solid var(--ink)}
+.toc{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-width:none}
+.toc li{margin:0}
+.toc a{display:flex;gap:10px;align-items:baseline;padding:6px 10px;border-left:3px solid transparent;text-decoration:none;color:var(--muted);font-size:14.5px;line-height:1.45;border-radius:0 6px 6px 0}
+.toc a .n{font-family:var(--mono);font-size:12px;flex:none}
+.toc a:hover{color:var(--ink);background:var(--surface)}
+.toc a.on{color:var(--accent);border-left-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.toc .sub{list-style:none;margin:0;padding:0 0 4px 0;max-width:none}
+.toc .sub a{padding:3px 10px 3px 34px;font-size:13.5px}
+.main{padding:32px 0 72px;display:flex;flex-direction:column;gap:44px;min-width:0}
+@media (max-width:860px){
+  .shell{grid-template-columns:1fr;gap:0}
+  .side{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;max-height:none;border-bottom:1px solid var(--line)}
+  .side .svc{display:none}
+  .toc{flex-direction:row;overflow-x:auto;gap:4px}
+  .toc a{white-space:nowrap;border-left:0;border-radius:999px;padding:4px 10px}
+  .toc .sub{display:none}
+  html{scroll-padding-top:64px}
+}
+
+/* 문서 헤더 */
+.dochead{display:flex;flex-direction:column;gap:16px;border-bottom:2px solid var(--ink);padding-bottom:24px}
+.meta{display:flex;flex-wrap:wrap;gap:8px 20px;font-family:var(--mono);font-size:13px;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:500}
+.lede{font-size:18px;color:var(--muted);max-width:none}
+
+section{display:flex;flex-direction:column;gap:16px}
+.sec-no{font-family:var(--mono);font-size:13px;color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.callout{border-left:4px solid var(--accent);background:var(--accent-soft);padding:14px 18px;border-radius:0 8px 8px 0}
+.callout p{max-width:none}
+
+/* 표 */
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:13px;color:var(--muted);background:var(--bg);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.role{white-space:nowrap;min-width:150px;font-weight:600;background:var(--bg);border-right:1px solid var(--line)}
+table.data{min-width:860px}
+
+/* 상태 표시 */
+.pill{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-bg)}
+.pill.warn{color:var(--warn);background:var(--warn-bg)}
+.pill.bad{color:var(--bad);background:var(--bad-bg)}
+.pill.hold{color:var(--hold);background:var(--hold-bg)}
+
+/* 문제와 목적: 층 구조 */
+.layers{display:flex;flex-direction:column;gap:0}
+.layer{display:grid;grid-template-columns:150px minmax(0,1fr);background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.layer .lab{background:var(--accent-soft);color:var(--accent);padding:18px 16px;display:flex;flex-direction:column;gap:2px;justify-content:center}
+.layer .lab .k{font-family:var(--mono);font-size:12px}
+.layer .lab strong{font-size:16px}
+.layer .txt{padding:18px 20px;display:flex;flex-direction:column;gap:6px;justify-content:center;min-height:104px}
+.layer .txt p,.layer .txt ul{max-width:none;font-size:14.5px}
+.down{align-self:center;color:var(--accent);font-size:18px;line-height:1;padding:6px 0}
+@media (max-width:560px){.layer{grid-template-columns:1fr}.layer .txt{min-height:0}}
+
+/* 아키텍처 */
+.arch{display:flex;flex-direction:column;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px}
+.tier{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:stretch;border:1px dashed var(--line);border-radius:8px;padding:12px}
+.tier.offline{border-color:var(--accent)}
+.tier .th{display:flex;flex-direction:column;gap:4px;justify-content:center}
+.tier .th strong{font-size:15px}
+.tier .th .where{font-family:var(--mono);font-size:11.5px;color:var(--muted);line-height:1.45}
+.comps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.comp{border:1px solid var(--line);border-radius:6px;padding:9px 11px;background:var(--bg);display:flex;flex-direction:column;gap:3px}
+.comp b{font-size:14px;font-weight:600}
+.comp span{font-size:12.5px;color:var(--muted);line-height:1.5}
+.comp.ai{border-color:var(--accent);background:var(--accent-soft)}
+.flow{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--accent);font-size:13px;padding:6px 0;font-family:var(--mono)}
+.flow::before{content:"↓";font-size:18px;font-family:var(--body)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;border:1px solid var(--line);background:var(--bg)}
+.legend i.ai{border-color:var(--accent);background:var(--accent-soft)}
+.legend i.off{border:1px dashed var(--accent);background:transparent}
+@media (max-width:560px){.tier{grid-template-columns:1fr}}
+
+/* UI 목업 */
+.mock{border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+.mock-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--bg)}
+.mock-bar .brand{font-family:var(--display);font-weight:700}
+.fake-input{flex:1 1 200px;border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:var(--surface);font-size:14px;color:var(--muted)}
+.tag-sample{font-size:12px;font-weight:600;color:var(--warn);background:var(--warn-bg);padding:2px 8px;border-radius:4px}
+.mock-body{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.mock-main{padding:16px;display:flex;flex-direction:column;gap:14px;border-right:1px solid var(--line)}
+.mock-side{padding:16px;display:flex;flex-direction:column;gap:12px}
+@media (max-width:980px){.mock-body{grid-template-columns:1fr}.mock-main{border-right:0;border-bottom:1px solid var(--line)}}
+.score{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px}
+.score div{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.score b{display:block;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.2}
+.score span{font-size:12.5px;color:var(--muted)}
+.bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--hold-bg)}
+.bar i{display:block}
+.bar .b-ok{background:var(--ok)} .bar .b-warn{background:var(--warn)} .bar .b-bad{background:var(--bad)} .bar .b-hold{background:var(--hold)}
+.glist{display:flex;flex-direction:column;gap:6px}
+.gitem{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-family:var(--body)}
+.gitem:hover{border-color:var(--accent)}
+.gitem:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.gitem[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.gitem .t{font-size:14.5px;font-weight:500}
+.gitem .s{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.ev h4{margin:0;font-size:13px;color:var(--muted);font-weight:600}
+.ev blockquote{margin:0;padding:8px 12px;border-left:3px solid var(--line);font-size:14px;background:var(--bg);border-radius:0 6px 6px 0}
+.ev .src{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:0}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-variant-numeric:tabular-nums}
+
+
+/* v3 추가: 화면 흐름, 링크 버튼 */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.step{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.step .k{font-family:var(--mono);font-size:12px;color:var(--accent)}
+.step strong{font-size:15px}
+.step span.d{font-size:13.5px;color:var(--muted);line-height:1.55}
+.cta{display:inline-block;align-self:flex-start;background:var(--accent);color:var(--surface);text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px}
+.cta:hover{opacity:.9}
+
+/* 기획서 추가: 간트, 비교 표시 */
+.gantt{display:grid;grid-template-columns:150px repeat(10,minmax(44px,1fr));gap:4px;align-items:center;min-width:680px;font-size:13px}
+.gantt .hd{font-family:var(--mono);font-size:11.5px;color:var(--muted);text-align:center}
+.gantt .hd.we{opacity:.55}
+.gantt .nm{font-weight:600;padding-right:8px}
+.gantt .bar{background:var(--accent-soft);border:1px solid var(--accent);border-radius:6px;padding:4px 8px;font-size:12.5px;line-height:1.4;color:var(--ink)}
+.gantt .bar.demo{background:var(--warn-bg);border-color:var(--warn)}
+.ganttbox{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:16px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.part{border-top:3px solid var(--accent)}
+
+/* 개발 계획서: 반일 단위 일정표 */
+.sched{display:grid;grid-template-columns:110px repeat(22,minmax(30px,1fr));gap:3px;align-items:stretch;min-width:900px;font-size:12.5px}
+.sched .hd{grid-column:span 2;text-align:center;font-size:12px;color:var(--muted);padding-bottom:2px;border-bottom:1px solid var(--line)}
+.sched .hd.we{opacity:.6}
+.sched .hd b{display:block;color:var(--ink);font-weight:600}
+.sched .nm{font-weight:600;display:flex;align-items:center}
+.sched .b{border:1px solid var(--accent);background:var(--accent-soft);border-radius:5px;padding:5px 4px;text-align:center;line-height:1.3;display:flex;align-items:center;justify-content:center}
+.sched .b.sup{border-style:dashed}
+.sched .b.all{background:var(--warn-bg);border-color:var(--warn)}
+.sched .b.buf{background:var(--hold-bg);border-color:var(--line);color:var(--muted)}
+.sched .b.gate{background:var(--ok-bg);border-color:var(--ok)}
+footer{border-top:1px solid var(--line);padding-top:20px;font-size:13.5px;color:var(--muted)}
+pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:12.5px;line-height:1.5;overflow-x:auto}
+code{font-family:Consolas,Menlo,monospace;font-size:.9em;background:var(--hold-bg);padding:1px 5px;border-radius:4px}
+pre code{background:none;padding:0}
+section h3{margin-top:10px}
+.cm{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--surface);font-size:12px;font-weight:700;align-items:center;justify-content:center;flex:none;vertical-align:middle}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.flow .st{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:8px;padding:12px 14px;font-size:14px}
+.flow .st b{display:block;font-size:15px}.flow .st span{color:var(--muted);font-size:13px}
+/* ---- 화면 목업 ---- */
+.mock{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg);font-size:13.5px;line-height:1.5}
+.mock .chrome{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--hold-bg);border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.mock .chrome i{width:9px;height:9px;border-radius:50%;background:var(--line);display:inline-block}
+.mock .chrome .url{flex:1;background:var(--surface);border-radius:6px;padding:3px 10px;margin-left:6px}
+.mwrap{overflow-x:auto}.mwrap>.mock{min-width:860px}
+.anav{display:flex;align-items:center;gap:18px;padding:10px 18px;background:#1b2559;color:#fff}
+.anav .logo{font-weight:700;font-size:16px;letter-spacing:.2px}
+.anav .steps{display:flex;gap:4px;flex:1}
+.anav .steps span{padding:5px 12px;border-radius:999px;font-size:13px;color:#c5cbe8;white-space:nowrap}
+.anav .steps span.on{background:#fff;color:#1b2559;font-weight:700}
+.anav .user{font-size:12.5px;color:#c5cbe8;white-space:nowrap}
+.abody{padding:18px;display:flex;flex-direction:column;gap:14px}
+.acols{display:grid;gap:14px}
+.pane{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.pane h4{margin:0;font-size:14.5px;display:flex;gap:8px;align-items:center}
+.inp{border:1px solid var(--line);border-radius:6px;padding:7px 10px;background:var(--bg);color:var(--muted)}
+.inp.act{border-color:var(--accent);color:var(--ink);background:var(--surface)}
+.btn{display:inline-block;border-radius:6px;padding:6px 12px;font-weight:600;font-size:13px;background:var(--accent);color:var(--surface);white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.btn.sm{padding:2px 9px;font-size:12px}
+.res{display:grid;grid-template-columns:62px 1fr auto auto;gap:4px 10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)}
+.res:last-child{border-bottom:0}.res .tk{font-weight:700}.res .why{grid-column:2/-1;font-size:12px;color:var(--muted)}
+.mock table{min-width:0;font-size:13px}.mock th,.mock td{padding:7px 10px}
+.rail{display:flex;flex-direction:column;gap:4px}
+.rail div{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 10px;border-radius:6px;border:1px solid transparent}
+.rail div.on{background:var(--accent-soft);border-color:var(--accent);font-weight:700}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.kp div{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.kp b{display:block;font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}.kp span{font-size:12px;color:var(--muted)}
+.quote{border-left:3px solid var(--accent);background:var(--accent-soft);padding:8px 12px;border-radius:0 6px 6px 0;font-size:13px}
+.rng{position:relative;height:26px;margin:16px 0 18px}
+.rng .ax{position:absolute;left:0;right:0;top:11px;height:4px;background:var(--hold-bg);border-radius:2px}
+.rng .band{position:absolute;top:6px;height:14px;background:var(--accent-soft);border:1px solid var(--accent);border-radius:3px}
+.rng .act{position:absolute;top:1px;width:3px;height:24px;background:var(--ok)}
+.rng .lb{position:absolute;font-size:11.5px;white-space:nowrap;transform:translateX(-50%)}
+.bars{display:flex;align-items:flex-end;gap:10px;height:110px;padding:0 6px;border-bottom:1px solid var(--line)}
+.bars div{flex:1;background:var(--accent-soft);border:1px solid var(--accent);border-bottom:0;border-radius:3px 3px 0 0;position:relative}
+.bars div.cur{background:var(--ok-bg);border-color:var(--ok)}
+.bars div em{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-style:normal;font-size:11.5px;white-space:nowrap}
+.barlb{display:flex;gap:10px;padding:2px 6px;font-size:11.5px;color:var(--muted)}.barlb span{flex:1;text-align:center}
+.pg{height:10px;border-radius:999px;background:var(--hold-bg);overflow:hidden}.pg i{display:block;height:100%;background:var(--accent)}
+.mx{display:grid;grid-template-columns:22px repeat(5,1fr);gap:3px;font-size:11.5px}
+.mx .c{height:34px;border-radius:4px;display:flex;align-items:center;justify-content:center;gap:3px;font-weight:700}
+.mx .lo{background:var(--ok-bg)}.mx .me{background:var(--warn-bg)}.mx .hi{background:var(--bad-bg)}
+.mx .ax{display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.ins{border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:0 8px 8px 0;padding:10px 12px;background:var(--surface)}
+.ins.ok{border-left-color:var(--ok)}.ins.hold{border-left-color:var(--hold)}.ins.bad{border-left-color:var(--bad)}
+.ins b{display:block}.ins .do{margin-top:4px;font-size:12.5px;color:var(--muted)}
+.login{max-width:360px;margin:26px auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.drawer{border:1px dashed var(--accent);border-radius:8px;padding:12px;background:var(--surface);display:flex;flex-direction:column;gap:8px}
+.tagx{font-size:11.5px;color:var(--muted)}
+.kp span.cm{color:var(--surface)}
+.mock td .pill+.tagx{white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="side">
+  <div class="svc">CallWatch<br>UI 디자인·화면설계서 v1.0</div>
+  <nav aria-label="목차"><ol class="toc" id="toc">
+    <li><a href="#overview"><span class="n">01</span>개요와 범위</a></li>
+    <li><a href="#flow"><span class="n">02</span>서비스 흐름과 화면 목록</a></li>
+    <li><a href="#common"><span class="n">03</span>공통 UI 규칙</a></li>
+    <li><a href="#s01"><span class="n">04</span>S-01 로그인</a></li>
+    <li><a href="#s02"><span class="n">05</span>S-02 나의 포트폴리오</a></li>
+    <li><a href="#s03"><span class="n">06</span>S-03 가이던스</a></li>
+    <li><a href="#s04"><span class="n">07</span>S-04 실적과 인사이트</a></li>
+    <li><a href="#s05"><span class="n">08</span>S-05 리스크 분석 보고서</a></li>
+    <li><a href="#rules"><span class="n">09</span>인사이트·대응 문구 규칙</a></li>
+    <li><a href="#api"><span class="n">10</span>화면과 API 연결</a></li>
+    <li><a href="#scope"><span class="n">11</span>개발 계획 대비 범위</a></li>
+    <li><a href="#decide"><span class="n">12</span>구현 순서와 결정 사항</a></li>
+    <li><a href="#history"><span class="n">13</span>변경이력</a></li>
+  </ol></nav>
+</aside>
+<main class="main">
+<header class="dochead">
+  <div class="meta">
+    <span>문서ID <b>BSL-CW-UI-001</b></span><span>버전 <b>v1.0</b></span><span>상태 <b>DRAFT</b> (구현 여부 결정 전)</span>
+    <span>최종변경코드 <b>CR-20261212-001</b></span><span>작성일 <b>2026-12-12</b></span>
+  </div>
+  <h1>CallWatch UI 디자인·화면설계서</h1>
+  <p class="lede">보유 종목의 가이던스가 실제 실적으로 이행되고 있는지 확인하고, 그 결과를 포트폴리오 리스크로 알려 주는 화면 5개를 설계했다. 화면에 쓰는 값은 모두 <a href="https://claude.ai/artifact/7WGUruJHtiwF93CHoSYNAA">출력 데이터 명세 v1.1</a>에 있는 데이터로 한정했다.</p>
+</header>
+
+<section id="overview">
+  <h2><span class="n">01</span>개요와 범위</h2>
+  <div class="grid3">
+    <div class="card"><h3>서비스 목적</h3><p>사용자가 보유한 기업의 가이던스(매출 목표 등)가 실적으로 지켜지고 있는지 보여 주고, 지키지 못했거나 못 지킬 가능성을 종목별 리스크로 알린다.</p></div>
+    <div class="card"><h3>화면 수</h3><p>5개 화면과 공통 패널 2개(근거 원문, 공시 질의응답). 로그인 → 포트폴리오 → 가이던스 → 실적·인사이트 → 리스크 보고서 순서로 이어진다.</p></div>
+    <div class="card"><h3>데이터 한계</h3><p>판정과 리스크는 주요 8종목만 있다. 그 밖의 서비스 대상 407개 종목은 공시 질의응답만 되고, 나머지는 사유와 함께 "서비스 외"로 표시한다.</p></div>
+  </div>
+  <div class="callout"><p><b>목업의 숫자.</b> 화면 그림 속 값은 출력 데이터 명세 v1.1의 실제 예시(NVDA, CRM, AMZN, HD, AAPL 등)를 썼다. 명세에 값이 없는 자리는 "예시"라고 표기했고, 실제 값은 API 연결 뒤에 채워진다. 화면 그림은 데스크톱 폭·밝은 테마에서만 렌더링을 확인했다.</p></div>
+  <p><b>구현 기술에 대한 해석.</b> "fast ai로 vercel"을 백엔드 FastAPI(Render에 배포된 기존 API 앱에 경로 추가)와 Vercel에 올리는 화면으로 이해하고 설계했다. 화면 프레임워크는 저장소 규칙(<code>CLAUDE.md</code>)의 React 18 + Vite + TypeScript를 전제로 했다. 다르게 계획하셨다면 10장과 12장이 달라진다.</p>
+</section>
+
+<section id="flow">
+  <h2><span class="n">02</span>서비스 흐름과 화면 목록</h2>
+  <div class="flow">
+    <div class="st"><b>S-01 로그인</b><span>이름만 입력(형식상). 서버를 깨운다</span></div>
+    <div class="st"><b>S-02 나의 포트폴리오</b><span>종목 검색, 목록 구성</span></div>
+    <div class="st"><b>S-03 가이던스</b><span>보유 종목의 목표치와 원문</span></div>
+    <div class="st"><b>S-04 실적과 인사이트</b><span>가이던스 대비 실적, 판정</span></div>
+    <div class="st"><b>S-05 리스크 보고서</b><span>등급, 인사이트, 대응 방안</span></div>
+  </div>
+  <div class="tablebox"><table>
+    <thead><tr><th>ID</th><th>화면</th><th>주소</th><th>사용자가 하는 일</th><th>쓰는 데이터 (명세 장)</th><th>개발 계획 작업</th></tr></thead>
+    <tbody>
+      <tr><td>S-01</td><td>로그인</td><td><code>/</code></td><td>이름을 넣고 시작</td><td>운영(<code>/health</code>)</td><td>D-6</td></tr>
+      <tr><td>S-02</td><td>나의 포트폴리오</td><td><code>/portfolio</code></td><td>종목을 검색해 추가·삭제</td><td>03 종목과 서비스 상태, 06 리스크 상태</td><td>D-2</td></tr>
+      <tr><td>S-03</td><td>가이던스</td><td><code>/guidance/:ticker</code></td><td>종목을 골라 가이던스와 원문 확인</td><td>04 가이던스, 09 공시, 10 근거</td><td>D-1 (종목 리포트)</td></tr>
+      <tr><td>S-04</td><td>실적과 인사이트</td><td><code>/results/:ticker</code></td><td>가이던스 대비 실적과 판정 확인, 공시에 질문</td><td>05 판정, 06 신뢰도, 07 실적, 10 질의응답</td><td>D-1 (종목 리포트)</td></tr>
+      <tr><td>S-05</td><td>리스크 분석 보고서</td><td><code>/report</code></td><td>포트폴리오 전체 리스크와 대응 방안 확인, 인쇄</td><td>06 신뢰도·리스크, 05 판정</td><td>D-5</td></tr>
+      <tr><td>P-01</td><td>근거 원문 패널</td><td>(화면 위에 열림)</td><td>인용문의 원문 문단과 SEC 링크 확인</td><td>10 <code>/evidence</code></td><td>D-1</td></tr>
+      <tr><td>P-02</td><td>공시 질의응답 패널</td><td>(S-03·S-04 안)</td><td>공시 내용을 한국어로 질문</td><td>10 <code>/ask</code></td><td>D-1</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="common">
+  <h2><span class="n">03</span>공통 UI 규칙</h2>
+  <div class="tablebox"><table>
+    <thead><tr><th>항목</th><th>규칙</th></tr></thead>
+    <tbody>
+      <tr><td>톤</td><td>금융 리포트 톤. 남색 계열 한 가지를 강조색으로 쓰고, 색은 상태를 나타낼 때만 쓴다. 글꼴은 Arial 계열, 숫자는 자릿수를 맞춘다</td></tr>
+      <tr><td>상단 내비게이션</td><td>로고, 4단계 표시(포트폴리오 · 가이던스 · 실적·인사이트 · 리스크 보고서), 사용자 이름. 포트폴리오가 비어 있으면 2~4단계는 눌리지 않는다</td></tr>
+      <tr><td>판정 표기</td><td><span class="pill ok">상회</span> <span class="pill ok">부합</span> <span class="pill bad">하회</span> <span class="pill hold">대기</span> <span class="pill hold">참고</span> 색과 글자를 함께 쓴다</td></tr>
+      <tr><td>리스크 표기</td><td><span class="pill ok">낮음</span> <span class="pill warn">보통</span> <span class="pill bad">높음</span> <span class="pill hold">판정 대기</span> <span class="pill hold">서비스 외</span> 등급이 없으면 빈칸 대신 사유 문구를 보여 준다</td></tr>
+      <tr><td>서비스 상태 표기</td><td><span class="pill ok">서비스</span> <span class="pill warn">제한 서비스</span> <span class="pill hold">분석 전</span> <span class="pill bad">서비스 외</span> 사유(<code>service_reason</code>)를 그대로 붙인다</td></tr>
+      <tr><td>금액·비율</td><td>DB의 USD 원 단위를 <code>$108.0B</code>, <code>$950M</code>처럼 줄여 쓴다. 비율은 소수 첫째 자리(%). 날짜는 <code>2026-08-26</code></td></tr>
+      <tr><td>회계 기준</td><td>가이던스마다 GAAP · 비GAAP · 기준 미표기를 작은 글씨로 붙인다. 비GAAP과 부문 가이던스는 "참고(판정 제외)"로 표시한다</td></tr>
+      <tr><td>기다림</td><td>서버가 잠들어 있으면 첫 응답까지 10~60초가 걸린다. S-01에서 미리 깨우고, 그 뒤 화면은 자리표시(스켈레톤)를 보여 준다. 질의응답은 6~16초이므로 "공시를 읽는 중" 문구와 경과 시간을 표시한다</td></tr>
+      <tr><td>오류</td><td>종목 없음(404)은 화면 안 안내문으로, 서버 오류는 "다시 시도" 버튼과 함께 보여 준다. 화면 전체를 오류 페이지로 바꾸지 않는다</td></tr>
+      <tr><td>면책</td><td>모든 화면 아래에 "공시 기반 정보이며 투자 권유가 아닙니다"와 데이터 기준일(<code>score.as_of</code>, 마지막 수집 시각)을 표시한다</td></tr>
+      <tr><td>화면 폭</td><td>데스크톱(1280px) 기준. 발표용이므로 모바일은 깨지지 않는 수준으로 세로 배치만 한다</td></tr>
+    </tbody>
+  </table></div>
+  <h3>P-01 근거 원문 패널</h3>
+  <div class="mwrap"><div class="mock" style="min-width:0"><div class="abody"><div class="drawer">
+    <div style="display:flex;justify-content:space-between;gap:10px"><b>근거 원문 · NVDA · 8-K · 2026-08-26 · 전망(outlook)</b><span class="btn ghost sm">닫기</span></div>
+    <div class="quote">• Revenue is expected to be $108.0 billion, plus or minus 2%.</div>
+    <div class="tagx">문단 번호 143 · 공시 번호 0001045810-26-000073 · <u>SEC 원문 열기</u></div>
+  </div></div></div></div>
+  <p>가이던스의 "근거" 버튼(<code>source_chunk_id</code>), 판정의 근거(<code>evidence_chunk_ids</code>), 질의응답의 [n] 번호를 누르면 화면 오른쪽에서 열린다. <code>GET /evidence/{chunk_id}</code>의 <code>text</code>, <code>form</code>, <code>filed_at</code>, <code>section</code>, <code>url</code>을 보여 준다. 원문은 영문 그대로 둔다.</p>
+</section>
+
+<section id="s01">
+  <h2><span class="n">04</span>S-01 로그인</h2>
+  <div class="mwrap"><div class="mock">
+    <div class="chrome"><i></i><i></i><i></i><span class="url">callwatch.vercel.app/</span></div>
+    <div class="abody"><div class="login">
+      <div style="font-size:22px;font-weight:700">CallWatch</div>
+      <div class="muted">기업의 가이던스를 추적하고 검증합니다.</div>
+      <div class="inp act" style="text-align:left"><span class="cm">1</span> 이름 또는 별명</div>
+      <div class="btn"><span class="cm" style="background:var(--surface);color:var(--accent)">2</span> 시작하기</div>
+      <div class="tagx"><span class="cm">3</span> 서버 준비 완료 · 데이터 기준 2026-12-10</div>
+      <div class="tagx"><span class="cm">4</span> 데모용 로그인입니다. 비밀번호를 받지 않으며, 포트폴리오는 이 브라우저에만 저장됩니다.</div>
+    </div></div>
+  </div></div>
+  <div class="tablebox"><table>
+    <thead><tr><th>#</th><th>요소</th><th>데이터</th><th>동작</th><th>상태·예외</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>이름 입력</td><td>브라우저 저장소</td><td>입력한 이름을 저장해 내비게이션에 표시</td><td>비어 있으면 "게스트"로 시작</td></tr>
+      <tr><td>2</td><td>시작하기</td><td>—</td><td>S-02로 이동. 저장된 포트폴리오가 있으면 그대로 불러온다</td><td>서버 준비 전에도 누를 수 있다</td></tr>
+      <tr><td>3</td><td>서버 상태</td><td><code>GET /health</code>, <code>job_run</code> 최신 시각</td><td>화면이 열리는 즉시 호출해 서버를 깨운다</td><td>"서버 준비 중(최대 1분)" → "준비 완료". 실패 시 "다시 시도"</td></tr>
+      <tr><td>4</td><td>안내문</td><td>—</td><td>—</td><td>계정·비밀번호 기능은 만들지 않는다</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="s02">
+  <h2><span class="n">05</span>S-02 나의 포트폴리오</h2>
+  <div class="mwrap"><div class="mock">
+    <div class="chrome"><i></i><i></i><i></i><span class="url">callwatch.vercel.app/portfolio</span></div>
+    <div class="anav"><span class="logo">CallWatch</span><div class="steps"><span class="on">1 포트폴리오</span><span>2 가이던스</span><span>3 실적·인사이트</span><span>4 리스크 보고서</span></div><span class="user">Graham 님</span></div>
+    <div class="abody"><div class="acols" style="grid-template-columns:5fr 7fr">
+      <div class="pane">
+        <h4><span class="cm">1</span> 종목 검색</h4>
+        <div class="inp act">티커 또는 회사명 · 입력 예: nv</div>
+        <div>
+          <div class="res"><span class="tk">NVDA</span><span>NVIDIA CORP · Nasdaq</span><span class="pill ok">서비스</span><span class="btn sm">추가</span><span class="why"><span class="cm">2</span> 8-K 실적 발표에 숫자 가이던스 있음 · 판정·리스크 제공</span></div>
+          <div class="res"><span class="tk">AAPL</span><span>Apple Inc. · Nasdaq</span><span class="pill warn">제한 서비스</span><span class="btn ghost sm">추가</span><span class="why">8-K 실적 발표에 숫자 가이던스 없음 (컨퍼런스콜에서만 제시하거나 미제공)</span></div>
+          <div class="res"><span class="tk">—</span><span class="muted"><span class="cm">3</span> "qqq" 검색 결과가 없습니다</span><span></span><span></span><span class="why">미국 상장 종목 목록에 없는 종목입니다(ETF 등). 기업 정보를 제공할 수 없습니다.</span></div>
+        </div>
+      </div>
+      <div class="pane">
+        <h4><span class="cm">4</span> 나의 포트폴리오 <span class="tagx">5종목 · 이 브라우저에 저장됨</span></h4>
+        <table>
+          <thead><tr><th>종목</th><th>회사명</th><th>서비스 상태</th><th>리스크</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><b>NVDA</b></td><td>NVIDIA CORP</td><td><span class="pill ok">서비스</span></td><td><span class="pill ok">낮음</span></td><td class="tagx">삭제</td></tr>
+            <tr><td><b>META</b></td><td>Meta Platforms</td><td><span class="pill ok">서비스</span></td><td><span class="pill warn">보통</span></td><td class="tagx">삭제</td></tr>
+            <tr><td><b>PG</b></td><td>Procter &amp; Gamble</td><td><span class="pill ok">서비스</span></td><td><span class="pill warn">보통</span></td><td class="tagx">삭제</td></tr>
+            <tr><td><b>HD</b></td><td>Home Depot</td><td><span class="pill ok">서비스</span></td><td><span class="pill hold">판정 대기</span></td><td class="tagx">삭제</td></tr>
+            <tr><td><b>AAPL</b></td><td>Apple Inc.</td><td><span class="pill warn">제한 서비스</span></td><td><span class="pill hold">서비스 외</span></td><td class="tagx">삭제</td></tr>
+          </tbody>
+        </table>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="tagx"><span class="cm">5</span> 리스크 등급 3종목 · 판정 대기 1 · 서비스 외 1</span><span class="btn"><span class="cm" style="background:var(--surface);color:var(--accent)">6</span> 가이던스 보기 →</span></div>
+      </div>
+    </div></div>
+  </div></div>
+  <div class="tablebox"><table>
+    <thead><tr><th>#</th><th>요소</th><th>데이터</th><th>동작</th><th>상태·예외</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>검색창</td><td><code>GET /tickers?q=</code> (뷰 <code>v_ticker_search</code>, 10,456개 티커)</td><td>2자 이상 입력하면 0.3초 뒤 검색. 티커와 회사명 앞부분 일치</td><td>검색 중 표시. 결과는 최대 10개</td></tr>
+      <tr><td>2</td><td>검색 결과 행</td><td><code>ticker, name, exchange, service_status, service_reason, is_featured</code></td><td>"추가"를 누르면 오른쪽 목록에 들어간다</td><td>상태 4종을 색과 사유로 구분(아래 표). 이미 담은 종목은 "담김"</td></tr>
+      <tr><td>3</td><td>결과 없음</td><td>빈 응답</td><td>—</td><td>"검색 결과가 없습니다"와 이유 안내. 추가할 수 없다</td></tr>
+      <tr><td>4</td><td>포트폴리오 목록</td><td>브라우저 저장소(티커 목록) + <code>POST /portfolio</code></td><td>행을 누르면 그 종목의 S-03으로 이동. "삭제"로 제거</td><td>비어 있으면 "종목을 검색해 추가하세요". 최대 20종목</td></tr>
+      <tr><td>5</td><td>요약</td><td>목록의 <code>risk_status</code> 집계</td><td>—</td><td>—</td></tr>
+      <tr><td>6</td><td>가이던스 보기</td><td>—</td><td>목록의 첫 서비스 종목으로 S-03 이동</td><td>목록이 비어 있으면 비활성</td></tr>
+    </tbody>
+  </table></div>
+  <h3>검색 결과의 다섯 가지 경우</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>경우</th><th>표시</th><th>추가 가능</th><th>이후 화면에서 제공하는 것</th></tr></thead>
+    <tbody>
+      <tr><td>주요 8종목 (<code>service</code>, <code>is_featured</code>)</td><td><span class="pill ok">서비스</span> 판정·리스크 제공</td><td>가능</td><td>가이던스, 판정, 리스크, 질의응답 전부</td></tr>
+      <tr><td>그 밖의 서비스 대상 407종목 (<code>service</code>)</td><td><span class="pill ok">서비스</span> 공시 질의응답 제공</td><td>가능</td><td>질의응답과 근거 원문. 판정·리스크는 "서비스 외"</td></tr>
+      <tr><td>제한 서비스 85곳 (<code>limited</code>)</td><td><span class="pill warn">제한 서비스</span> + 사유</td><td>가능</td><td>사유만 표시</td></tr>
+      <tr><td>분석 전 5,546곳 (<code>pending</code>) · 서비스 외 1,966곳 (<code>excluded</code>)</td><td><span class="pill hold">분석 전</span> <span class="pill bad">서비스 외</span> + 사유</td><td>가능 (목록에 사유와 함께 남는다)</td><td>사유만 표시</td></tr>
+      <tr><td>목록에 없는 종목 (ETF 등)</td><td>"검색 결과가 없습니다"</td><td>불가</td><td>—</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="s03">
+  <h2><span class="n">06</span>S-03 가이던스</h2>
+  <div class="mwrap"><div class="mock">
+    <div class="chrome"><i></i><i></i><i></i><span class="url">callwatch.vercel.app/guidance/NVDA</span></div>
+    <div class="anav"><span class="logo">CallWatch</span><div class="steps"><span>1 포트폴리오</span><span class="on">2 가이던스</span><span>3 실적·인사이트</span><span>4 리스크 보고서</span></div><span class="user">Graham 님</span></div>
+    <div class="abody"><div class="acols" style="grid-template-columns:180px 1fr">
+      <div class="pane">
+        <h4><span class="cm">1</span> 보유 종목</h4>
+        <div class="rail">
+          <div class="on">NVDA <span class="pill ok">낮음</span></div>
+          <div>META <span class="pill warn">보통</span></div>
+          <div>PG <span class="pill warn">보통</span></div>
+          <div>HD <span class="pill hold">대기</span></div>
+          <div>AAPL <span class="pill hold">외</span></div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+        <div class="pane">
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+            <h4><span class="cm">2</span> NVDA · NVIDIA CORP <span class="pill ok">서비스</span> <span class="tagx">가이던스 명시(A) · Nasdaq</span></h4>
+            <span class="tagx"><span class="cm">3</span> 기간: 전체 | 분기 | 연간 &nbsp; 지표: 전체 ▾</span>
+          </div>
+          <table>
+            <thead><tr><th>지표</th><th>기간</th><th>목표치</th><th>발표일</th><th>발표 이력</th><th>판정</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td><b>매출</b><div class="tagx">기준 미표기</div></td><td>FY2027Q4</td><td class="num">$130.0B ± 3%</td><td>2026-11-17</td><td>최초</td><td><span class="pill hold">대기</span></td><td><u>원문</u></td></tr>
+              <tr style="background:var(--accent-soft)"><td><b>매출</b><div class="tagx">기준 미표기</div></td><td>FY2027Q3<div class="tagx">2026-07-27 ~ 10-25</div></td><td class="num">$108.0B ± 2%<div class="tagx">$105.8B ~ $110.2B</div></td><td>2026-08-26</td><td>최초</td><td><span class="pill ok">상회</span></td><td><u>원문</u></td></tr>
+              <tr><td><b>매출총이익률</b><div class="tagx">비GAAP</div></td><td>FY2027Q3</td><td class="num">(예시)</td><td>2026-08-26</td><td>최초</td><td><span class="pill hold">참고</span></td><td><u>원문</u></td></tr>
+            </tbody>
+          </table>
+          <div><span class="cm">4</span> <b>선택한 가이던스의 원문</b></div>
+          <div class="quote">• Revenue is expected to be $108.0 billion, plus or minus 2%. <span class="tagx">— 8-K · 2026-08-26 · 문단 143 · <u>근거 원문 열기</u></span></div>
+          <div style="display:flex;justify-content:flex-end"><span class="btn"><span class="cm" style="background:var(--surface);color:var(--accent)">5</span> 실적과 비교하기 →</span></div>
+        </div>
+        <div class="pane">
+          <h4><span class="cm">6</span> 발표 이력 펼침 <span class="tagx">CRM · FY2027 매출을 선택했을 때</span></h4>
+          <table>
+            <thead><tr><th>발표일</th><th>목표치</th><th>변화</th></tr></thead>
+            <tbody>
+              <tr><td>2026-02-25</td><td class="num">$45.8B ~ $46.2B</td><td>최초</td></tr>
+              <tr><td>2026-05-27</td><td class="num">$45.9B ~ $46.2B</td><td><span class="pill ok">상향</span></td></tr>
+              <tr><td>2026-08-26</td><td class="num">$46.1B ~ $46.4B</td><td><span class="pill ok">상향</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div></div>
+  </div></div>
+  <div class="tablebox"><table>
+    <thead><tr><th>#</th><th>요소</th><th>데이터</th><th>동작</th><th>상태·예외</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>보유 종목 목록</td><td>포트폴리오 + <code>risk_status</code>, <code>risk_grade</code></td><td>누르면 그 종목으로 전환</td><td>서비스 외 종목도 목록에 남기고 흐리게 표시</td></tr>
+      <tr><td>2</td><td>종목 머리말</td><td><code>GET /companies/{ticker}</code>: <code>name, exchange, service_status, guidance_grade</code></td><td>—</td><td>—</td></tr>
+      <tr><td>3</td><td>거르기</td><td>화면에서 처리</td><td>기간(분기·연간), 지표로 거른다</td><td>기본은 전체, 최근 기간이 위</td></tr>
+      <tr><td>4</td><td>가이던스 표와 원문</td><td><code>guidance</code>: <code>metric, basis, segment, period_label, period_start·end, value_type, value_low·high·point, unit, announced_at, quote, source_chunk_id</code> + <code>verdict.status</code></td><td>행을 누르면 아래에 원문 인용. "원문"은 P-01 패널</td><td>같은 지표·기준·기간은 한 행으로 묶고 가장 최근 발표값을 보여 준다. 근사 표현으로 값이 뭉개진 행(명세 04장)은 인용문을 함께 보여 준다</td></tr>
+      <tr><td>5</td><td>실적과 비교하기</td><td>—</td><td>같은 종목의 S-04로 이동</td><td>—</td></tr>
+      <tr><td>6</td><td>발표 이력</td><td>같은 묶음의 <code>announced_at</code>별 값</td><td>"발표 이력" 칸을 누르면 펼친다</td><td>값이 같으면 "유지", 범위 가운데 값이 오르면 "상향", 내리면 "하향". 화면에서 계산한다</td></tr>
+    </tbody>
+  </table></div>
+  <h3>종목 상태에 따른 화면</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>종목</th><th>가운데 영역에 보여 주는 것</th></tr></thead>
+    <tbody>
+      <tr><td>주요 8종목</td><td>위 그림 그대로</td></tr>
+      <tr><td>그 밖의 서비스 대상</td><td>"이 종목은 구조화된 가이던스와 판정이 아직 없습니다. 공시 질의응답으로 가이던스를 확인할 수 있습니다." + P-02 질의응답 패널(추천 질문: 다음 분기 매출 가이던스는 얼마인가요?)</td></tr>
+      <tr><td>제한 서비스 · 분석 전 · 서비스 외</td><td>서비스 상태와 사유(<code>service_reason</code>)만 보여 주고, 포트폴리오로 돌아가는 버튼</td></tr>
+      <tr><td>가이던스 0건</td><td>"적재된 가이던스가 없습니다"</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="s04">
+  <h2><span class="n">07</span>S-04 실적과 인사이트</h2>
+  <div class="mwrap"><div class="mock">
+    <div class="chrome"><i></i><i></i><i></i><span class="url">callwatch.vercel.app/results/NVDA</span></div>
+    <div class="anav"><span class="logo">CallWatch</span><div class="steps"><span>1 포트폴리오</span><span>2 가이던스</span><span class="on">3 실적·인사이트</span><span>4 리스크 보고서</span></div><span class="user">Graham 님</span></div>
+    <div class="abody">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">NVDA · NVIDIA CORP</b><span class="tagx">종목 바꾸기 ▾</span><span class="tagx" style="margin-left:auto">판정 기준일 2026-12-10 · 규칙 v1</span></div>
+      <div class="kp">
+        <div><span><span class="cm">1</span> 판정된 가이던스</span><b>21건</b></div>
+        <div><span>적중률</span><b>95.2%</b></div>
+        <div><span>신뢰도</span><b>97.7</b></div>
+        <div><span>가이던스 성향</span><b>정확</b></div>
+      </div>
+      <div class="acols" style="grid-template-columns:7fr 5fr">
+        <div class="pane">
+          <h4><span class="cm">2</span> 가이던스 대비 실적</h4>
+          <table>
+            <thead><tr><th>지표 · 기간</th><th class="num">가이던스</th><th class="num">실적</th><th class="num">차이</th><th>판정</th></tr></thead>
+            <tbody>
+              <tr style="background:var(--accent-soft)"><td><b>매출</b> FY2027Q3</td><td class="num">$105.8B ~ $110.2B</td><td class="num">$115.8B</td><td class="num">+7.26%</td><td><span class="pill ok">상회</span> <span class="tagx">큰 상회</span></td></tr>
+              <tr><td><b>매출</b> FY2027Q4</td><td class="num">$130.0B ± 3%</td><td class="num">—</td><td class="num">—</td><td><span class="pill hold">대기</span> <span class="tagx">기간 진행 중</span></td></tr>
+              <tr><td><b>매출총이익률</b> FY2027Q3 <span class="tagx">비GAAP</span></td><td class="num">(예시)</td><td class="num">—</td><td class="num">—</td><td><span class="pill hold">참고</span> <span class="tagx">판정 제외</span></td></tr>
+            </tbody>
+          </table>
+          <div><span class="cm">3</span> <b>선택한 가이던스: 매출 FY2027Q3</b></div>
+          <div class="rng">
+            <div class="ax"></div>
+            <div class="band" style="left:29.2%;width:21.6%"></div>
+            <div class="act" style="left:79.2%"></div>
+            <span class="lb" style="left:40%;top:-14px">가이던스 $105.8B ~ $110.2B</span>
+            <span class="lb" style="left:79.2%;top:26px">실적 $115.8B (10-Q, 2026-12-09)</span>
+          </div>
+          <div><span class="cm">4</span> <b>분기 매출 추이</b> <span class="tagx">막대 높이는 도식 · 실제 값은 연결 후</span></div>
+          <div class="bars"><div style="height:38%"></div><div style="height:48%"></div><div style="height:60%"></div><div style="height:72%"></div><div class="cur" style="height:86%"><em>$115.8B</em></div></div>
+          <div class="barlb"><span>FY26Q3</span><span>FY26Q4</span><span>FY27Q1</span><span>FY27Q2</span><span>FY27Q3</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+          <div class="pane">
+            <h4><span class="cm">5</span> 인사이트</h4>
+            <div class="ins ok"><b>최근 판정 21건 중 20건을 지켰습니다 (적중률 95.2%).</b>가이던스 성향은 "정확"입니다.</div>
+            <div class="ins ok"><b>FY2027Q3 매출이 가이던스 가운데 값을 7.26% 웃돌았습니다.</b>범위 상단($110.2B)보다도 높습니다.</div>
+            <div class="ins hold"><b>FY2027Q4 매출 가이던스는 실적 발표 대기 중입니다.</b>기간이 끝난 뒤 판정됩니다.</div>
+          </div>
+          <div class="pane">
+            <h4><span class="cm">6</span> 연간 가이던스 진행률 <span class="tagx">AMZN을 선택했을 때</span></h4>
+            <div style="display:flex;justify-content:space-between"><span>FY2026 설비투자</span><b>87.8%</b></div>
+            <div class="pg"><i style="width:87.8%"></i></div>
+          </div>
+          <div class="pane">
+            <h4><span class="cm">7</span> 공시에 질문하기</h4>
+            <div class="inp act">NVDA의 FY2027Q3 매출 가이던스와 실제 매출을 비교해 주세요</div>
+            <div class="tagx">추천 질문: 가이던스 대비 실적 · 다음 분기 가이던스 · 경영진 발언</div>
+            <div class="quote" style="border-left-color:var(--ok);background:var(--ok-bg)">…가이던스는 $108.0 billion ± 2%였고 [1], 실제 매출은 … 가이던스를 상회했습니다 [2]. <span class="tagx">(답변 예시) · 근거 [1] [2]를 누르면 원문</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+  <div class="tablebox"><table>
+    <thead><tr><th>#</th><th>요소</th><th>데이터</th><th>동작</th><th>상태·예외</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>요약 지표</td><td><code>score</code> 최신 1행: <code>n_judged, hit_rate, credibility, style</code></td><td>—</td><td>판정 0건이면 네 칸 모두 "판정 대기"와 사유. 판정 3건 미만이면 성향은 "판정 3건 미만"</td></tr>
+      <tr><td>2</td><td>가이던스 대비 실적 표</td><td><code>guidance</code> + <code>verdict</code>(<code>is_current</code>): <code>status, surprise_pct, distance_grade</code> + <code>actual.value</code></td><td>행을 누르면 3번 그림이 바뀐다. 판정을 누르면 근거(P-01)</td><td>판정된 것 → 대기 → 참고 순. 대기·참고는 사유를 작은 글씨로(가이던스별 사유가 DB에 저장되기 전에는 일반 설명)</td></tr>
+      <tr><td>3</td><td>범위 대비 실적 그림</td><td><code>value_low, value_high, value_point</code>, <code>actual.value, form, filed_at</code></td><td>—</td><td>단일 값 가이던스는 ±10% 범위를 점선으로. 성장률·이익률은 % 축</td></tr>
+      <tr><td>4</td><td>실적 추이</td><td><code>GET /companies/{ticker}/actuals?metric=</code>: 분기 값(<code>duration_days</code> 약 90일, 최초 보고값)</td><td>지표를 바꾸면 다시 그린다</td><td>최근 8분기. "최근 12개월" 합계 행은 뺀다(명세 07장). 값이 없으면 그림을 숨긴다</td></tr>
+      <tr><td>5</td><td>인사이트</td><td>1·2번 데이터로 만든 문장 (09장 규칙)</td><td>—</td><td>최대 4문장. 조건에 맞는 것이 없으면 영역을 숨긴다</td></tr>
+      <tr><td>6</td><td>연간 진행률</td><td><code>verdict.progress_pct</code> (대기 중인 연간 가이던스 13건)</td><td>—</td><td>값이 있는 가이던스만 표시</td></tr>
+      <tr><td>7</td><td>공시에 질문하기 (P-02)</td><td><code>POST /ask</code>: <code>answer, sources[], cited</code></td><td>추천 질문을 누르면 문장이 채워진다. [n]을 누르면 P-01</td><td>6~16초 대기 표시. 공시에 없으면 "제공된 공시에서 확인할 수 없습니다". 실패 시 다시 시도</td></tr>
+    </tbody>
+  </table></div>
+  <p>주가 반응 그래프(명세 08장)는 이번 화면에 넣지 않았다. 데이터는 있으나 목적(가이던스 이행 확인)에 꼭 필요하지 않고 화면이 복잡해진다. 넣을지는 12장의 결정 사항이다.</p>
+</section>
+
+<section id="s05">
+  <h2><span class="n">08</span>S-05 리스크 분석 보고서</h2>
+  <div class="mwrap"><div class="mock">
+    <div class="chrome"><i></i><i></i><i></i><span class="url">callwatch.vercel.app/report</span></div>
+    <div class="anav"><span class="logo">CallWatch</span><div class="steps"><span>1 포트폴리오</span><span>2 가이던스</span><span>3 실적·인사이트</span><span class="on">4 리스크 보고서</span></div><span class="user">Graham 님</span></div>
+    <div class="abody">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:16px"><span class="cm">1</span> 포트폴리오 리스크 분석 보고서</b><span class="tagx">기준일 2026-12-10 · 보유 5종목</span><span class="btn ghost sm" style="margin-left:auto">인쇄 · PDF 저장</span></div>
+      <div class="kp">
+        <div><span><span class="cm">2</span> 리스크 높음</span><b>0</b></div>
+        <div><span>리스크 보통</span><b>2 <span class="tagx">META · PG</span></b></div>
+        <div><span>리스크 낮음</span><b>1 <span class="tagx">NVDA</span></b></div>
+        <div><span>등급 없음</span><b>2 <span class="tagx">HD 대기 · AAPL 외</span></b></div>
+      </div>
+      <div class="acols" style="grid-template-columns:5fr 7fr">
+        <div class="pane">
+          <h4><span class="cm">3</span> 리스크 매트릭스 <span class="tagx">세로 발생가능성 · 가로 영향도</span></h4>
+          <div class="mx"><div class="ax">5</div><div class="c lo"></div><div class="c me"></div><div class="c hi"></div><div class="c hi"></div><div class="c hi"></div><div class="ax">4</div><div class="c lo"></div><div class="c me"></div><div class="c me"></div><div class="c hi"></div><div class="c hi"></div><div class="ax">3</div><div class="c lo"></div><div class="c lo"></div><div class="c me"></div><div class="c me">META PG</div><div class="c hi"></div><div class="ax">2</div><div class="c lo"></div><div class="c lo"></div><div class="c lo"></div><div class="c me"></div><div class="c me"></div><div class="ax">1</div><div class="c lo">NVDA</div><div class="c lo"></div><div class="c lo"></div><div class="c lo"></div><div class="c lo"></div><div class="ax"></div><div class="ax">1</div><div class="ax">2</div><div class="ax">3</div><div class="ax">4</div><div class="ax">5</div></div>
+          <div class="tagx">곱이 6 이하 낮음 · 12 이하 보통 · 그 위 높음</div>
+        </div>
+        <div class="pane">
+          <h4><span class="cm">4</span> 종목별 평가</h4>
+          <table>
+            <thead><tr><th>종목</th><th class="num">신뢰도</th><th class="num">적중률</th><th class="num">판정</th><th>성향</th><th class="num">가능성×영향</th><th>등급</th></tr></thead>
+            <tbody>
+              <tr><td><b>PG</b></td><td class="num">58.3</td><td class="num">25.0%</td><td class="num">4</td><td>공격적</td><td class="num">3 × 4</td><td><span class="pill warn">보통</span></td></tr>
+              <tr><td><b>META</b></td><td class="num">90.1</td><td class="num">81.8%</td><td class="num">11</td><td>보수적</td><td class="num">3 × 4</td><td><span class="pill warn">보통</span></td></tr>
+              <tr><td><b>NVDA</b></td><td class="num">97.7</td><td class="num">95.2%</td><td class="num">21</td><td>정확</td><td class="num">1 × 1</td><td><span class="pill ok">낮음</span></td></tr>
+              <tr><td><b>HD</b></td><td class="num">—</td><td class="num">—</td><td class="num">0</td><td>—</td><td class="num">—</td><td><span class="pill hold">판정 대기</span></td></tr>
+              <tr><td><b>AAPL</b></td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td>—</td><td class="num">—</td><td><span class="pill hold">서비스 외</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="pane">
+        <h4><span class="cm">5</span> 인사이트와 대응 방안 <span class="tagx">점검 우선순위 순</span></h4>
+        <div class="ins"><b>1. PG · 보통 (3 × 4) — 판정 4건 중 1건만 지켰습니다 (적중률 25.0%, 신뢰도 58.3, 성향 "공격적").</b>가이던스를 실적보다 높게 제시하는 경향이 있습니다.<div class="do">대응: 다음 실적 발표에서 매출·EPS 가이던스 달성 여부를 먼저 확인하세요. 미달한 가이던스의 원문과 실적은 "실적·인사이트"에서 볼 수 있습니다.</div></div>
+        <div class="ins"><b>2. META · 보통 (3 × 4) — 신뢰도는 90.1로 높지만 최근 미달이 있습니다 (판정 11건, 적중률 81.8%).</b><div class="do">대응: 미달한 지표와 폭을 확인하고, 진행 중인 가이던스의 다음 발표를 지켜보세요.</div></div>
+        <div class="ins hold"><b>3. HD · 판정 대기 — 판정 가능한 가이던스가 아직 없습니다.</b>가이던스 3건 중 1건은 실적 발표 대기(FY2026 매출 성장률, 2027-01-31 종료 후 발표), 2건은 판정 제외 지표(영업이익률, 비GAAP 영업이익률)입니다.<div class="do">대응: 등급이 없다는 것은 위험이 없다는 뜻이 아닙니다. 2027-01-31 이후 실적 발표 때 다시 확인하세요.</div></div>
+        <div class="ins hold"><b>4. AAPL · 서비스 외 — 8-K 실적 발표에 숫자 가이던스 없음 (컨퍼런스콜에서만 제시하거나 미제공).</b><div class="do">대응: 이 서비스로는 가이던스 이행을 추적할 수 없습니다.</div></div>
+        <div class="ins ok"><b>5. NVDA · 낮음 (1 × 1) — 판정 21건 중 20건을 지켰습니다 (신뢰도 97.7, 성향 "정확").</b><div class="do">대응: 특별한 점검 사항이 없습니다. 다음 정기 갱신 때 변동만 확인하세요.</div></div>
+      </div>
+      <div class="tagx"><span class="cm">6</span> SEC 공시에 기반한 정보이며 투자 권유가 아닙니다. 판정·리스크 규칙 v1 · 데이터 기준 2026-12-10 · 주 2회 갱신(월·목)</div>
+    </div>
+  </div></div>
+  <div class="tablebox"><table>
+    <thead><tr><th>#</th><th>요소</th><th>데이터</th><th>동작</th><th>상태·예외</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>머리말, 인쇄</td><td><code>score.as_of</code>, 포트폴리오 종목 수</td><td>브라우저 인쇄 기능으로 PDF 저장</td><td>인쇄 시 내비게이션을 숨긴다</td></tr>
+      <tr><td>2</td><td>등급별 종목 수</td><td><code>POST /portfolio</code> 응답의 <code>risk_status, risk_grade</code> 집계</td><td>—</td><td>포트폴리오 전체 점수(<code>portfolio_score</code> 반환값)를 여기에 함께 보여 줄지는 반환 형식 확인 후 정한다(12장)</td></tr>
+      <tr><td>3</td><td>리스크 매트릭스 (5×5)</td><td><code>risk_likelihood, risk_impact</code></td><td>종목을 누르면 5번의 해당 항목으로 이동</td><td>등급이 있는 종목만 놓는다. 같은 칸에 여러 종목이면 나란히 적는다</td></tr>
+      <tr><td>4</td><td>종목별 평가 표</td><td><code>credibility, hit_rate, n_judged, style, risk_likelihood, risk_impact, risk_grade</code></td><td>행을 누르면 그 종목의 S-04로 이동</td><td>등급 높은 순 → 신뢰도 낮은 순 → 판정 대기 → 서비스 외</td></tr>
+      <tr><td>5</td><td>인사이트와 대응 방안</td><td>4번 데이터 + <code>risk_reason</code>, <code>service_reason</code> (09장 규칙)</td><td>—</td><td>종목마다 1항목. 문구는 규칙으로 만들며 LLM이 새로 쓰지 않는다</td></tr>
+      <tr><td>6</td><td>면책과 기준</td><td><code>rule_version</code>, <code>job_run</code> 최신 시각</td><td>—</td><td>—</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="rules">
+  <h2><span class="n">09</span>인사이트·대응 문구 규칙</h2>
+  <p>인사이트와 대응 방안은 시스템이 가진 판정·점수 값에 문장 틀을 적용해 만든다. 새로운 판단을 추가하지 않으며, 매수·매도 같은 투자 의견은 쓰지 않는다. 대응 방안은 "무엇을 언제 확인할지"로 한정한다.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>조건</th><th>인사이트 문구</th><th>대응 방안 문구</th><th>쓰는 화면</th></tr></thead>
+    <tbody>
+      <tr><td>리스크 높음 (<code>risk_grade = high</code>)</td><td>{종목} · 높음 ({가능성} × {영향}) — 최근 가이던스 미달이 잦고 폭이 큽니다 (판정 {n}건, 적중률 {hit}%).</td><td>미달한 가이던스의 원문과 실적을 먼저 확인하고, 진행 중인 가이던스의 진행률을 점검하세요.</td><td>S-05</td></tr>
+      <tr><td>리스크 보통 + 성향 공격적</td><td>판정 {n}건 중 {적중}건만 지켰습니다. 가이던스를 실적보다 높게 제시하는 경향이 있습니다.</td><td>다음 실적 발표에서 매출·EPS 가이던스 달성 여부를 먼저 확인하세요.</td><td>S-05</td></tr>
+      <tr><td>리스크 보통 + 그 밖의 성향</td><td>신뢰도는 {cred}이지만 최근 미달이 있습니다.</td><td>미달한 지표와 폭을 확인하고, 진행 중인 가이던스의 다음 발표를 지켜보세요.</td><td>S-05</td></tr>
+      <tr><td>리스크 낮음</td><td>판정 {n}건 중 {적중}건을 지켰습니다 (신뢰도 {cred}, 성향 {style}).</td><td>특별한 점검 사항이 없습니다. 다음 정기 갱신 때 변동만 확인하세요.</td><td>S-04, S-05</td></tr>
+      <tr><td>판정 대기 (<code>n_judged = 0</code>)</td><td>명세 06장의 사유 문구(<code>risk_reason</code>)</td><td>등급이 없다는 것은 위험이 없다는 뜻이 아닙니다. {가장 이른 기간 종료일} 이후 실적 발표 때 다시 확인하세요.</td><td>S-04, S-05</td></tr>
+      <tr><td>서비스 외</td><td><code>service_reason</code> 그대로</td><td>이 서비스로는 가이던스 이행을 추적할 수 없습니다.</td><td>S-05</td></tr>
+      <tr><td>가이던스 하회 (<code>status = below</code>)</td><td>{기간} {지표}이 가이던스 가운데 값을 {|surprise|}% 밑돌았습니다.</td><td>—</td><td>S-04</td></tr>
+      <tr><td>가이던스 상회 (<code>status = above</code>)</td><td>{기간} {지표}이 가이던스 가운데 값을 {surprise}% 웃돌았습니다.</td><td>—</td><td>S-04</td></tr>
+      <tr><td>연간 진행률이 있는 대기 가이던스</td><td>{기간} {지표} 누적 달성률은 {progress}%입니다.</td><td>—</td><td>S-04</td></tr>
+      <tr><td>성향 보수적</td><td>가이던스를 낮게 잡고 웃도는 경향("보수적")이 있습니다.</td><td>—</td><td>S-04</td></tr>
+    </tbody>
+  </table></div>
+  <p>비용 지표(설비투자, 영업비용)는 "덜 쓰면 좋은 쪽"이므로 상회·하회 문구의 좋고 나쁨이 반대다. 이 경우 문구에 "가이던스보다 많이/적게 지출"을 쓴다. S-05의 점검 우선순위는 등급 높은 순, 같은 등급 안에서는 신뢰도 낮은 순이다.</p>
+</section>
+
+<section id="api">
+  <h2><span class="n">10</span>화면과 API 연결</h2>
+  <p>종목·가이던스·판정·리스크·실적은 지금 DB에만 있다(명세 01장). 화면을 실제 데이터에 연결하려면 아래 경로 다섯 개를 기존 API 앱(<code>backend/app/api/</code>)에 추가해야 한다. 경로 이름은 명세 14장의 제안을 따랐다.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>경로</th><th>상태</th><th>쓰는 화면</th><th>응답에 담을 것</th></tr></thead>
+    <tbody>
+      <tr><td><code>GET /health</code></td><td><span class="pill ok">있음</span></td><td>S-01</td><td>서버 상태</td></tr>
+      <tr><td><code>GET /tickers?q=</code></td><td><span class="pill bad">신규</span></td><td>S-02</td><td>종목 목록: 티커, 회사명, 거래소, 서비스 상태·사유, 주요 종목 여부</td></tr>
+      <tr><td><code>POST /portfolio</code></td><td><span class="pill bad">신규</span></td><td>S-02, S-03, S-05</td><td>종목 목록을 받아 종목마다 서비스 상태, 리스크 상태(<code>graded · pending · not_covered</code>), 등급, 점수, 사유. 포트폴리오 점수</td></tr>
+      <tr><td><code>GET /companies/{ticker}</code></td><td><span class="pill bad">신규</span></td><td>S-03, S-04</td><td>종목 정보 + 가이던스(같은 지표·기준·기간 묶음, 발표 이력 포함) + 현재 판정과 맞댄 실적 값 + 점수</td></tr>
+      <tr><td><code>GET /companies/{ticker}/actuals</code></td><td><span class="pill bad">신규</span></td><td>S-04</td><td>지표별 분기 실적(최초 보고값, 최근 8분기)</td></tr>
+      <tr><td><code>GET /risk</code></td><td><span class="pill hold">선택</span></td><td>—</td><td><code>POST /portfolio</code>가 같은 내용을 주므로 이번 화면에는 필요 없다</td></tr>
+      <tr><td><code>POST /ask</code></td><td><span class="pill ok">있음</span></td><td>S-03, S-04</td><td>답변, 근거 목록, 인용 번호</td></tr>
+      <tr><td><code>GET /evidence/{chunk_id}</code></td><td><span class="pill ok">있음</span></td><td>P-01</td><td>원문 문단, 공시 종류, 제출일, SEC 링크</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>응답 모양은 구현 전에 <code>docs/COLLAB.md</code> 3.3에 먼저 적는다(명세 14장 결정 1).</li>
+    <li>화면 주소가 정해지면 Render의 <code>CORS_ORIGINS</code>에 등록한다. 지금은 비어 있어 모든 주소를 허용한다.</li>
+    <li>화면에는 API 주소 하나(<code>VITE_API_URL</code>)만 넣는다. DB 주소와 Gemini 키는 화면에 넣지 않는다.</li>
+    <li>포트폴리오는 브라우저 저장소에 티커 목록으로 둔다. 서버에는 저장하지 않는다(명세 13장).</li>
+  </ul>
+</section>
+
+<section id="scope">
+  <h2><span class="n">11</span>개발 계획 대비 범위</h2>
+  <div class="tablebox"><table>
+    <thead><tr><th>개발 계획 v3.0의 작업</th><th>이 설계에서</th><th>판단</th></tr></thead>
+    <tbody>
+      <tr><td>D-1 API 확장 (종목 검색, 리포트, 리스크)</td><td>10장의 신규 경로 4개</td><td><span class="pill ok">범위 안</span></td></tr>
+      <tr><td>D-2 전 종목 검색과 서비스 외 기업 표시, 포트폴리오 추가</td><td>S-02</td><td><span class="pill ok">범위 안</span></td></tr>
+      <tr><td>종목 리포트 (가이던스·판정·근거), 근거 질의응답</td><td>S-03, S-04, P-01, P-02</td><td><span class="pill ok">범위 안</span></td></tr>
+      <tr><td>D-5 리스크 화면 (등급, 매트릭스, 점검 순서)</td><td>S-05</td><td><span class="pill ok">범위 안</span></td></tr>
+      <tr><td>브라우저 식별 방식의 간이 인증</td><td>S-01 (이름만, 비밀번호 없음)</td><td><span class="pill ok">범위 안</span></td></tr>
+      <tr><td>인사이트·대응 방안</td><td>09장의 문장 틀. D-5의 "점검 순서"를 문장으로 풀어 쓴 것</td><td><span class="pill warn">확인 필요</span> 새 데이터는 쓰지 않으나 문구 규칙은 팀 검토가 필요하다</td></tr>
+      <tr><td>가이던스 발표 이력 (유지·상향·하향)</td><td>S-03의 6번. 이미 저장된 반복 행을 화면에서 비교</td><td><span class="pill warn">확인 필요</span> C-2(수정 이력 테이블)는 기한 후로 이관됐다. 화면 계산만으로 보여 주는 것은 명세 04장이 정한 방식이다</td></tr>
+      <tr><td>D-4 모니터링 피드, B-4 전략 서술 요약, 알림 발송</td><td>넣지 않음</td><td><span class="pill hold">범위 밖</span> 기한 후 이관 항목</td></tr>
+      <tr><td>주가 반응 그래프, 보유 비중 입력, 포트폴리오 서버 저장, 회원 가입</td><td>넣지 않음</td><td><span class="pill hold">범위 밖</span> 계획에 없거나 데이터가 없다</td></tr>
+    </tbody>
+  </table></div>
+  <p>요구사항의 "리스크로 알림"은 화면 안의 표시(포트폴리오 목록의 등급, 보고서의 점검 순서)로 구현한다. 메일·푸시 같은 발송 기능은 개발 계획에 없어 넣지 않았다.</p>
+</section>
+
+<section id="decide">
+  <h2><span class="n">12</span>구현 순서와 결정 사항</h2>
+  <p>제출 기한이 개발 계획상 12월 13일이라면 남은 시간은 이틀이 안 된다. 아래 순서로 만들면 중간에 멈춰도 시연할 수 있는 상태가 남는다. 소요 시간은 추정이다.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>순서</th><th>만들 것</th><th>이 단계가 끝나면 시연할 수 있는 것</th><th>소요 (추정)</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>API: <code>/tickers</code>, <code>/portfolio</code>, <code>/companies/{ticker}</code></td><td>Swagger에서 종목·가이던스·판정·리스크 조회</td><td>반나절</td></tr>
+      <tr><td>2</td><td>화면 골격(내비게이션, 저장소), S-01, S-02, Vercel 배포</td><td>종목 검색과 포트폴리오 구성, 서비스 외 표시</td><td>반나절</td></tr>
+      <tr><td>3</td><td>S-03, P-01</td><td>가이던스와 원문 근거</td><td>반나절</td></tr>
+      <tr><td>4</td><td>S-05 (매트릭스, 표, 인사이트 문구)</td><td>리스크 보고서. 여기까지가 최소 시연 범위</td><td>반나절</td></tr>
+      <tr><td>5</td><td>S-04 (비교 표, 범위 그림, 인사이트, P-02 질의응답)</td><td>가이던스 대비 실적과 질의응답</td><td>반나절</td></tr>
+      <tr><td>6</td><td>S-04 실적 추이 그림과 <code>/actuals</code>, 인쇄 모양, 다듬기</td><td>전체</td><td>반나절</td></tr>
+    </tbody>
+  </table></div>
+  <h3>결정이 필요한 것</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>#</th><th>결정</th><th>권고</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>이 설계대로 구현할지</td><td>—</td></tr>
+      <tr><td>2</td><td>화면 프레임워크: React + Vite(저장소 규칙)로 할지</td><td>React + Vite. 화면 5개 규모에 충분하고 Vercel에 그대로 올라간다</td></tr>
+      <tr><td>3</td><td>S-04를 S-03과 한 화면(탭)으로 합칠지</td><td>요구하신 흐름대로 나눠 두되, 시간이 모자라면 S-03의 표에 실적·차이 칸을 붙여 합친다</td></tr>
+      <tr><td>4</td><td>주요 8종목 외의 서비스 대상 종목을 포트폴리오에 담게 할지</td><td>담게 한다. 질의응답은 되므로 "판정 데이터 없음"을 보여 주는 편이 실제 서비스 범위를 정직하게 드러낸다</td></tr>
+      <tr><td>5</td><td>보유 비중을 입력받을지</td><td>받지 않는다. 현재 리스크 산식(발생가능성 × 영향도)에 비중이 쓰이지 않는다</td></tr>
+      <tr><td>6</td><td>포트폴리오 전체 점수를 보고서 맨 위에 둘지</td><td><code>portfolio_score</code>의 반환 형식을 C 담당과 확인한 뒤 정한다. 엔진 코드가 main에 없어 이번에 확인하지 못했다</td></tr>
+      <tr><td>7</td><td>인사이트·대응 문구(09장)</td><td>팀이 한 번 읽고 표현을 확정한다. 특히 "공격적" 성향 문구</td></tr>
+      <tr><td>8</td><td>주가 반응 그래프를 넣을지</td><td>넣지 않는다(시간이 남으면 S-04에 추가)</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>검토 의견 (Peter, 백엔드 관점).</b> <code>/companies/{ticker}</code>는 가이던스 묶음, 판정, 실적 값을 한 번에 내려 주므로 쿼리가 가장 복잡하다. 묶음 규칙(지표·기준·기간)과 "최근 발표값"의 기준을 COLLAB 3.3에 먼저 적을 것. <b>(Tank, 시험 관점)</b> 주요 8종목 각각과 HD(판정 0건), AAPL(제한 서비스), 목록에 없는 티커를 고정 시험 사례로 삼으면 화면의 예외 상태를 모두 확인할 수 있다.</p>
+</section>
+
+<section id="history">
+  <h2><span class="n">13</span>변경이력</h2>
+  <div class="tablebox"><table>
+    <thead><tr><th>변경코드</th><th>버전</th><th>변경일</th><th>변경자</th><th>변경유형</th><th>변경내용</th><th>검토자</th><th>승인자</th></tr></thead>
+    <tbody>
+      <tr><td>CR-20261212-001</td><td>v1.0</td><td>2026-12-12</td><td>Sam</td><td>신규</td><td>화면 5개와 공통 패널 2개의 디자인, 구성 요소별 데이터·동작·예외, 인사이트 문구 규칙, API 연결, 범위 대조</td><td>Peter, Tank</td><td>Graham (대기)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer>화면 속 값은 출력 데이터 명세 v1.1(2026-12-11 공용 DB 기준)의 예시이며, "예시"로 표기한 자리는 실제 값이 아니다. 소요 시간은 추정이다.</footer>
+</main>
+</div>
+<script>
+(function(){
+  /* 목차: 스크롤 위치에 따라 현재 항목 표시 */
+  var links=Array.prototype.slice.call(document.querySelectorAll("#toc a"));
+  var targets=links.map(function(a){return document.getElementById(a.getAttribute("href").slice(1));});
+  var current=-1, ticking=false;
+  function spy(){
+    ticking=false;
+    var line=window.innerHeight*0.25, idx=0;
+    for(var i=0;i<targets.length;i++){
+      if(targets[i] && targets[i].getBoundingClientRect().top<=line) idx=i;
+    }
+    if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-4) idx=targets.length-1;
+    if(idx===current) return;
+    current=idx;
+    links.forEach(function(a,i){
+      var on=(i===idx);
+      a.classList.toggle("on",on);
+      if(on) a.setAttribute("aria-current","true"); else a.removeAttribute("aria-current");
+    });
+    var sub=links[idx].closest(".sub");
+    if(sub){ var parent=sub.parentElement.querySelector("a"); if(parent) parent.classList.add("on"); }
+    if(window.matchMedia("(max-width:860px)").matches){
+      var a=links[idx], box=document.getElementById("toc");
+      box.scrollLeft=a.offsetLeft-box.offsetLeft-12;
+    }
+  }
+  function onScroll(){ if(!ticking){ ticking=true; requestAnimationFrame(spy); } }
+  window.addEventListener("scroll",onScroll,{passive:true});
+  window.addEventListener("resize",onScroll);
+  spy();
+})();
+</script>
+</body>
+</html>
