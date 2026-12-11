@@ -1,0 +1,29 @@
+name: test-api
+
+# D파트(API) 테스트. 마이그레이션이 적용된 빈 DB에 가짜 회사를 넣고 경로를 호출한 뒤 되돌린다.
+on:
+  pull_request:
+    paths: ["backend/app/api/**", "backend/tests/api/**", "backend/db/migrations/**"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: {POSTGRES_PASSWORD: postgres}
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    defaults: {run: {working-directory: backend}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements-dev.txt
+      - run: python -m app.core.migrate
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      - run: python -m pytest tests/api -q
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
