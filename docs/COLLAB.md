@@ -16,7 +16,7 @@
 | A 데이터 수집·저장 | 송수원 | `feat/collect`, `fix/*` | A-1~A-5 완료. A-5: 12-10 예약 실행(job_run #18~#20, 07:17 예정이 19:29에 실행) 사람 개입 없이 success. 관문 1 조건부 통과(기록 `7_진행현황_공유/관문1_확인기록_20261210.md`). PR 대기: #14(TXSE·ETF), `feat/migration-005`(R-018) | 005는 DB 용량 확인 후 병합(R-021) | 12-10 |
 | B AI 추출·검색 | Graham | `feat/embedding` | **데모 전 범위 완료**: 1~7단계, API(`/search`·`/ask`·`/evidence`) Render 배포. 문단 23,697개, 가이던스 근거 연결 191건, 평가 Hit@5 0.90·MRR 0.817, 모델 비교(PR #23) | 데모 후: 평가 세트 확장, 새 공시 문단화 자동화(R-015) | 12-10 |
 | C 판정·리스크 | 송수원 | `feat/engine` (PR #13) | G-1 가이던스 적재, C-1 판정·진행률, C-3 리스크 등급 완료. Supabase 주요 8종목: 가이던스 191, 판정 상회 40·부합 25·하회 6·대기 32·참고 88, score 8종목. 판정에 근거 문단 연결(`evidence_chunk_ids`). C-2 수정 이력은 회복안대로 기한 후 | 다음: 정기 수집 뒤 엔진 자동 실행, HD 가이던스 보완(판정 0건), S&P 500 확대(팀 결정) | 12-10 |
-| D 서비스·UI | Graham (구현 Claude) | `feat/api`, `feat/web` | 12-12: 화면설계서 BSL-CW-UI-001 v1.0. API 경로 5개(`/tickers`·`/companies/{ticker}`·`/portfolio`·`/actuals`·`/status`, 3.4)와 화면 5개(React + Vite) PR | 병합 후 Render 재배포, Vercel 배포, `CORS_ORIGINS` 등록 | 12-12 |
+| D 서비스·UI | Graham (구현 Claude) | `feat/api`, `feat/web` | 12-12: API 경로 5개(3.4, PR #28)와 화면 5개(PR #29) 병합·배포 완료. 화면 https://callwatch-web.vercel.app (Vercel 프로젝트 `callwatch-web`, Root Directory `web`, main에 push하면 자동 배포). API는 Render 자동 재배포, 실데이터로 `/status`·`/companies/HD` 확인 | 화면에서 주요 8종목·HD·AAPL·없는 티커와 질문하기 확인, 리허설 | 12-12 |
 
 ## 2. 요청
 
@@ -210,6 +210,7 @@ GET  /status → { "status": "ok", "as_of", "last_collected_at" }
 | 12-10 | 관문 1 조건부 통과: 표본 20개·경계 사례에서 서비스 구분 논리 확인. D-1·D-2 착수 가능. 남은 것(미조사 5,546곳 분류, 제한 기업 실적, 목록에 없는 ETF)은 팀 결정 | 송수원 (PM 승인 필요) | `7_진행현황_공유/관문1_확인기록_20261210.md` |
 | 12-10 | A-5 정기 수집 완료: 예약 실행이 사람 개입 없이 success(job_run #18~#20) | 송수원 | GitHub가 07:17 예약을 19:29에 실행. 데모 주간만 금요일 실행 추가(PR #12) |
 | 12-10 | 평가 세트(R-007)는 B가 혼자 작성. 정답은 벡터 검색이 아니라 "공시 번호 + 답 문구"로 지정하고 스크립트가 문단 ID를 찾는다 | Graham | 시간 부족. 문단이 다시 나뉘면 `python -m eval.build_eval_set` 재실행 |
+| 12-12 | 화면·API 배포: https://callwatch-web.vercel.app (PR #28·#29) | Graham | 화면설계서 BSL-CW-UI-001 v1.0. 판정·리스크는 주요 8종목 |
 
 ## 6. 작업 재개 메모
 
@@ -222,17 +223,16 @@ GET  /status → { "status": "ok", "as_of", "last_collected_at" }
 - 다시 시작할 곳(12-11): 금요일 예약 수집 확인 → `collect.yml`에 엔진 단계 연결 → HD 가이던스 보완(판정 0건) → R-013 → 005 병합 여부(용량, R-021) → 팀 결정 시 미조사 분류·제한 기업 실적·S&P 500 엔진 확대
 - 데모 후: R-017 비밀번호 교체, R-023 수집기 수정, R-019 ③(sha 차이 원인), DART 키 재발급, `fix/sec-diagnostic` 브랜치 삭제
 
-### D파트 (Graham, 구현 Claude) · 12-12 새벽
+### D파트 (Graham, 구현 Claude) · 12-12 01:30
 
-- PR #28(`feat/api`: API 경로 5개, 3.4)과 PR #29(`feat/web`: 화면 5개, 화면설계서 v1.0)가 열려 있다. 둘 다 실제 Supabase 데이터와 실제 `/ask` 응답으로는 확인하지 못했다
+- 배포 완료: 화면 https://callwatch-web.vercel.app, API는 Render(`callwatch-api`). 화면의 `VITE_API_URL`은 Vercel 환경 변수에 있다. main에 병합하면 둘 다 자동으로 다시 배포된다
+- 확인한 것: `check_api.py`로 주요 8종목의 등급·신뢰도가 출력 데이터 명세 06장과 일치(191행 → 128묶음. 값이 바뀐 재발표도 한 묶음의 이력으로 묶는다), 배포된 API의 `/status`·`/companies/HD`, 화면 번들에 API 주소 반영
 - **다시 시작할 곳**
-  1. `feat/api`를 받아 `python backend/scripts/check_api.py` 실행. 주요 종목의 리스크·가이던스 묶음·판정 분포가 출력 데이터 명세 06장 표와 맞는지, "확인 필요" 목록에 무엇이 나오는지 본다
-  2. `cd backend && uvicorn app.api.main:app --reload` → `/docs`에서 `/companies/NVDA`, `/companies/HD`, `/portfolio` 호출
-  3. #28 병합 → Render 자동 재배포 → 배포 주소의 `/status` 확인
-  4. `cd web && cp .env.example .env.local && npm install && npm run dev`로 화면 확인 (`web/README.md`)
-  5. #29 병합 → Vercel(Root Directory `web`, `VITE_API_URL`) → 화면 주소를 Render `CORS_ORIGINS`에 등록
-  6. 화면에서 주요 8종목, HD(판정 대기), AAPL(제한 서비스), 목록에 없는 티커 확인 → 리허설
-- 남은 결정: 인사이트·대응 문구(화면설계서 09장) 팀 검토, 포트폴리오 가중 점수(`portfolio_score`)를 쓸지(3.4), 주가 반응 그래프
+  1. 배포된 화면에서 주요 8종목, HD(판정 대기), AAPL(제한 서비스), 목록에 없는 티커(QQQ), 질문하기(`/ask`)를 직접 눌러 본다. 실제 브라우저로는 아직 확인하지 않았다
+  2. 시연 시나리오 2회 리허설 (D-6). Render가 잠들어 있으면 첫 화면에서 최대 1분 기다린다
+  3. Render `CORS_ORIGINS`는 비어 있어 모든 주소를 허용한다. 제출 뒤 화면 주소와 `http://localhost:5173`을 등록
+- 남은 결정: 인사이트·대응 문구(화면설계서 09장) 팀 검토, 반복 발표를 신뢰도에서 한 건으로 셀지(명세 14장 결정 4. 화면은 "판정 수 (발표 기준)"으로 안내), 포트폴리오 가중 점수, 주가 반응 그래프
+- 참고: Render API 주소는 GitHub 저장소의 Deployments 기록에 공개되어 있다
 
 ### B파트 (Graham) · 12-10 저녁
 
