@@ -37,8 +37,9 @@ def _rows(cur) -> list[dict]:
     return [dict(zip(cols, r)) for r in cur.fetchall()]
 
 
-def metric_label(metric: str) -> str:
-    return METRIC_KO.get(metric, metric)
+def metric_label(metric: str, value_type: str | None = None) -> str:
+    label = METRIC_KO.get(metric, metric)
+    return label + " 성장률" if value_type == "growth" else label
 
 
 # ------------------------------------------------------------------ 종목 검색
@@ -132,7 +133,7 @@ def group_guidance(rows: list[dict]) -> list[dict]:
                             "change": "first" if i == 0 else _change(rs[i - 1], r)})
         status = last["status"] or "pending"
         out.append({
-            "guidance_id": last["id"], "metric": last["metric"], "metric_label": metric_label(last["metric"]),
+            "guidance_id": last["id"], "metric": last["metric"], "metric_label": metric_label(last["metric"], last["value_type"]),
             "direction": DIRECTION.get(last["metric"], 1), "basis": last["basis"], "segment": last["segment"],
             "period_label": last["period_label"], "period_start": last["period_start"], "period_end": last["period_end"],
             "value_type": last["value_type"], "value_low": last["value_low"], "value_high": last["value_high"],

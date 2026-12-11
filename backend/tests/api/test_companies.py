@@ -75,7 +75,7 @@ def test_pending_reason_follows_spec_wording():
     reason, counts = co.pending_reason(co.group_guidance(rows))
     assert counts == {"guidance": 3, "pending": 1, "reference": 2, "judged": 0}
     assert reason == ("판정 대기 — 판정 가능한 가이던스가 아직 없습니다. 가이던스 3건 중 1건은 실적 발표 대기"
-                      "(FY2026 매출, 2027-01-31 종료 후 발표), 2건은 판정 제외 지표(영업이익률, 비GAAP 영업이익률)입니다.")
+                      "(FY2026 매출 성장률, 2027-01-31 종료 후 발표), 2건은 판정 제외 지표(영업이익률, 비GAAP 영업이익률)입니다.")
     assert co.pending_reason([])[0].startswith("판정 대기 — 적재된 가이던스가 아직 없습니다")
 
 
@@ -235,7 +235,7 @@ def test_pending_company_has_reason_and_grouped_history(client):
     risk = body["risk"]
     assert risk["risk_status"] == "pending" and risk["risk_grade"] is None
     assert risk["counts"] == {"guidance": 3, "pending": 1, "reference": 2, "judged": 0}
-    assert "FY2026 매출, 2027-01-31 종료 후 발표" in risk["risk_reason"] and "비GAAP 영업이익률" in risk["risk_reason"]
+    assert "FY2026 매출 성장률, 2027-01-31 종료 후 발표" in risk["risk_reason"] and "비GAAP 영업이익률" in risk["risk_reason"]
     crm = client.get("/companies/ZZTC").json()["guidance"][0]
     assert [h["change"] for h in crm["history"]] == ["first", "up", "up"]
     assert crm["value_low"] == 46.1e9 and crm["verdict"]["progress_pct"] == 74.5
