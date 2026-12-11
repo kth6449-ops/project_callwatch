@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CallWatch 서비스 출력 데이터 명세 v1.1</title>
+<meta name="claude:search" content="CallWatch 서비스가 화면과 외부에 제공하는 출력 데이터 전체를 정리한 명세 v1.0이다. 종목과 서비스 상태, 가이던스, 판정, 신뢰도와 리스크(판정 대기 사유 포함), 실적, 주가, 공시, 검색·질의응답·근거 API, 운영 데이터의 필드와 값, 범위, 제공 방식, 예시와 화면 용도를 담았고, UI를 위한 API 경로 제안과 결정 사항을 포함한다.">
+<style>
+/* v3.0: v2.0 레이아웃을 그대로 쓰고 '병합 대기'·'이관' 상태를 더했다.
+   개발 계획서 v1.1의 레이아웃과 색을 그대로 쓴다.
+   v2.0 추가: 진척 요약 카드, 파트별 진척 막대, 일정표 막대의 상태색(완료·부분·미착수), 상태 열.
+   상태색은 판정 상태색(ok·warn·bad·hold)을 재사용한다. */
+:root{
+  --bg:#f5f6f9; --surface:#ffffff; --ink:#151a26; --muted:#586173; --line:#dde1e9;
+  --accent:#2b3f9e; --accent-soft:#e8ebf8;
+  --ok:#17735a; --ok-bg:#e0f2eb; --warn:#8f5b00; --warn-bg:#fbeed3;
+  --bad:#b0302b; --bad-bg:#fae2e0; --hold:#586173; --hold-bg:#ebedf2;
+  --display:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --body:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#10131a; --surface:#181c26; --ink:#e8ebf2; --muted:#9ba4b6; --line:#2c3242;
+    --accent:#98a8ff; --accent-soft:#222a4a;
+    --ok:#62d1b0; --ok-bg:#12332a; --warn:#f0bd5e; --warn-bg:#3a2c0e;
+    --bad:#f28d87; --bad-bg:#3d1a18; --hold:#9ba4b6; --hold-bg:#262b38;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#10131a; --surface:#181c26; --ink:#e8ebf2; --muted:#9ba4b6; --line:#2c3242;
+  --accent:#98a8ff; --accent-soft:#222a4a;
+  --ok:#62d1b0; --ok-bg:#12332a; --warn:#f0bd5e; --warn-bg:#3a2c0e;
+  --bad:#f28d87; --bad-bg:#3d1a18; --hold:#9ba4b6; --hold-bg:#262b38;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.7}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{text-wrap:balance;margin:0}
+h1{font-family:var(--display);font-size:clamp(26px,3.8vw,38px);line-height:1.25;font-weight:700}
+h2{font-family:var(--display);font-size:24px;font-weight:700;line-height:1.35}
+h3{font-size:17px;font-weight:600}
+p{margin:0;max-width:none}
+ul,ol{margin:0;padding-left:20px;max-width:none}
+li+li{margin-top:4px}
+.mono{font-family:var(--mono);font-size:13px}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+
+.shell{max-width:1240px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;align-items:start}
+.side{position:sticky;top:0;max-height:100vh;overflow-y:auto;padding:28px 0 28px}
+.side .svc{font-family:var(--display);font-weight:700;font-size:15px;line-height:1.4;padding-bottom:14px;margin-bottom:12px;border-bottom:2px solid var(--ink)}
+.toc{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-width:none}
+.toc li{margin:0}
+.toc a{display:flex;gap:10px;align-items:baseline;padding:6px 10px;border-left:3px solid transparent;text-decoration:none;color:var(--muted);font-size:14.5px;line-height:1.45;border-radius:0 6px 6px 0}
+.toc a .n{font-family:var(--mono);font-size:12px;flex:none}
+.toc a:hover{color:var(--ink);background:var(--surface)}
+.toc a.on{color:var(--accent);border-left-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.toc .sub{list-style:none;margin:0;padding:0 0 4px 0;max-width:none}
+.toc .sub a{padding:3px 10px 3px 34px;font-size:13.5px}
+.main{padding:32px 0 72px;display:flex;flex-direction:column;gap:44px;min-width:0}
+@media (max-width:860px){
+  .shell{grid-template-columns:1fr;gap:0}
+  .side{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;max-height:none;border-bottom:1px solid var(--line)}
+  .side .svc{display:none}
+  .toc{flex-direction:row;overflow-x:auto;gap:4px}
+  .toc a{white-space:nowrap;border-left:0;border-radius:999px;padding:4px 10px}
+  .toc .sub{display:none}
+  html{scroll-padding-top:64px}
+}
+
+.dochead{display:flex;flex-direction:column;gap:16px;border-bottom:2px solid var(--ink);padding-bottom:24px}
+.meta{display:flex;flex-wrap:wrap;gap:8px 20px;font-family:var(--mono);font-size:13px;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:500}
+.lede{font-size:18px;color:var(--muted);max-width:none}
+
+section{display:flex;flex-direction:column;gap:16px}
+.sec-no{font-family:var(--mono);font-size:13px;color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.callout{border-left:4px solid var(--accent);background:var(--accent-soft);padding:14px 18px;border-radius:0 8px 8px 0}
+.callout.alert{border-left-color:var(--bad);background:var(--bad-bg)}
+.callout p{max-width:none}
+
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:13px;color:var(--muted);background:var(--bg);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.added td{background:var(--warn-bg)}
+
+.pill{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-bg)}
+.pill.warn{color:var(--warn);background:var(--warn-bg)}
+.pill.bad{color:var(--bad);background:var(--bad-bg)}
+.pill.hold{color:var(--hold);background:var(--hold-bg)}
+
+/* v2.0: 진척 요약 */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.kpi b{font-size:clamp(26px,3vw,32px);line-height:1.15;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13.5px;color:var(--muted)}
+.kpi.bad b{color:var(--bad)} .kpi.ok b{color:var(--ok)}
+.prog{display:flex;flex-direction:column;gap:14px}
+.prow{display:grid;grid-template-columns:150px minmax(0,1fr) 128px;gap:12px;align-items:center}
+.prow .nm{font-weight:600;font-size:14.5px}
+.prow .val{font-size:13.5px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.track{position:relative;height:14px;border-radius:999px;background:var(--hold-bg);overflow:hidden}
+.track i{position:absolute;left:0;top:0;bottom:0;display:block}
+.track .pl{background:var(--accent-soft);border-right:2px solid var(--accent)}
+.track .ac{background:var(--ok)}
+@media (max-width:560px){.prow{grid-template-columns:1fr}.prow .val{text-align:left}}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;border:1px solid var(--line);background:var(--bg)}
+
+/* 반일 단위 일정표 (v1.1) + 상태색 */
+.ganttbox{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:16px}
+.sched{display:grid;grid-template-columns:110px repeat(22,minmax(30px,1fr));gap:3px;align-items:stretch;min-width:900px;font-size:12.5px}
+.sched .hd{grid-column:span 2;text-align:center;font-size:12px;color:var(--muted);padding-bottom:2px;border-bottom:1px solid var(--line)}
+.sched .hd.now{color:var(--bad);border-bottom:2px solid var(--bad)}
+.sched .hd b{display:block;color:var(--ink);font-weight:600}
+.sched .nm{font-weight:600;display:flex;align-items:center}
+.sched .b{border:1px solid var(--line);background:var(--hold-bg);color:var(--muted);border-radius:5px;padding:5px 4px;text-align:center;line-height:1.3;display:flex;align-items:center;justify-content:center}
+.sched .b.sup{border-style:dashed}
+.sched .b.done{background:var(--ok-bg);border-color:var(--ok);color:var(--ink)}
+.sched .b.part{background:var(--warn-bg);border-color:var(--warn);color:var(--ink)}
+.sched .b.none{background:var(--bad-bg);border-color:var(--bad);color:var(--ink)}
+.sched .b.buf{background:transparent;border-color:var(--line)}
+.sched .b.all{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.part{border-top:3px solid var(--accent)}
+/* v3.0 */
+.pill.merge{color:var(--accent);background:var(--accent-soft)}
+.sched .b.merge{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.sched .b.moved{background:transparent;border-style:dashed;color:var(--muted)}
+tr.resolved td{color:var(--muted)}
+pre.ex{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:12.5px;line-height:1.5;overflow-x:auto;white-space:pre}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.tag.api{color:var(--ok);background:var(--ok-bg)}.tag.db{color:var(--warn);background:var(--warn-bg)}.tag.none{color:var(--hold);background:var(--hold-bg)}
+code{font-family:var(--mono);font-size:13px;background:var(--bg);padding:0 4px;border-radius:4px}
+footer{border-top:1px solid var(--line);padding-top:20px;font-size:13.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="side">
+  <div class="svc">CallWatch<br>출력 데이터 명세 v1.1</div>
+  <nav aria-label="목차"><ol class="toc" id="toc">
+    <li><a href="#overview"><span class="n">01</span>개요</a></li>
+    <li><a href="#map"><span class="n">02</span>한눈에 보기</a></li>
+    <li><a href="#ticker"><span class="n">03</span>종목과 서비스 상태</a></li>
+    <li><a href="#guidance"><span class="n">04</span>가이던스</a></li>
+    <li><a href="#verdict"><span class="n">05</span>판정 (가이던스 대비 실적)</a></li>
+    <li><a href="#risk"><span class="n">06</span>신뢰도와 리스크</a>
+      <ol class="sub"><li><a href="#risk-status">리스크 상태와 판정 대기 사유</a></li></ol></li>
+    <li><a href="#actual"><span class="n">07</span>실적</a></li>
+    <li><a href="#price"><span class="n">08</span>주가</a></li>
+    <li><a href="#filing"><span class="n">09</span>공시</a></li>
+    <li><a href="#api"><span class="n">10</span>검색·질의응답·근거 API</a></li>
+    <li><a href="#ops"><span class="n">11</span>운영</a></li>
+    <li><a href="#enum"><span class="n">12</span>상태 값과 화면 표기</a></li>
+    <li><a href="#missing"><span class="n">13</span>아직 없는 데이터</a></li>
+    <li><a href="#next"><span class="n">14</span>UI를 위한 API 경로 제안</a></li>
+    <li><a href="#history"><span class="n">15</span>변경 이력</a></li>
+  </ol></nav>
+</aside>
+<main class="main">
+<header class="dochead">
+  <div class="meta">
+    <span>문서ID <b>BSL-CW-OUT-001</b></span><span>버전 <b>v1.1</b></span><span>상태 <b>DRAFT</b> (UI 착수용)</span>
+    <span>작성일 <b>2026-12-11</b></span><span>데이터 기준 <b>2026-12-11 공용 DB</b></span>
+  </div>
+  <h1>CallWatch 서비스 출력 데이터 명세</h1>
+  <p class="lede">화면(UI)과 외부가 CallWatch에서 받을 수 있는 데이터를 모두 정리했다. 데이터마다 필드와 값의 뜻, 범위, 지금 받는 방법, 실제 예시, 쓰일 화면을 적었다. 리스크 등급을 계산할 수 없는 종목을 "판정 대기"로 표시하는 규칙과 사유 문구도 06장에 정했다.</p>
+</header>
+
+<section id="overview">
+  <span class="sec-no">01</span>
+  <h2>개요</h2>
+  <div class="callout"><p><strong>지금 API로 바로 받을 수 있는 것은 검색·질의응답·근거(10장)뿐이다.</strong> 종목, 가이던스, 판정, 리스크, 실적, 주가, 공시는 공용 DB에 있고, 화면이 쓰려면 API 경로를 새로 만들어야 한다(14장).</p></div>
+  <div class="tablebox"><table>
+    <thead><tr><th>표시</th><th>뜻</th></tr></thead>
+    <tbody>
+      <tr><td><span class="tag api">API 제공</span></td><td>배포된 API(Render)에서 지금 호출할 수 있다. 응답 형식은 COLLAB 3.3에 확정</td></tr>
+      <tr><td><span class="tag db">DB만</span></td><td>Supabase 테이블·뷰에 있다. 화면에서 쓰려면 API 경로가 필요하다</td></tr>
+      <tr><td><span class="tag none">없음</span></td><td>테이블은 있으나 비어 있다(데모 후 과제)</td></tr>
+    </tbody></table></div>
+  <ul class="small muted">
+    <li>건수와 범위는 2026-12-11 공용 DB 조회 값이다. 정기 수집(월·목, 데모 주간은 금 추가)마다 늘어난다.</li>
+    <li>판정·리스크는 주요 8종목(NVDA, AMZN, META, WMT, LLY, HD, CRM, PG)만 있다. 검색·질의응답은 서비스 대상 415개 종목이다.</li>
+    <li>금액은 USD 원 단위(예: 108000000000 = $108.0B), 비율은 %다. 날짜는 공시 제출일 기준이다.</li>
+  </ul>
+</section>
+
+<section id="map">
+  <span class="sec-no">02</span>
+  <h2>한눈에 보기</h2>
+  <div class="tablebox"><table style="min-width:980px">
+    <thead><tr><th>#</th><th>데이터</th><th>원천</th><th class="num">건수</th><th>범위</th><th>제공</th><th>쓰일 화면</th></tr></thead>
+    <tbody>
+      <tr><td>03</td><td><strong>종목과 서비스 상태</strong></td><td class="mono">v_ticker_search</td><td class="num">회사 8,012 · 티커 10,456</td><td>미국 상장 전 종목</td><td><span class="tag db">DB만</span></td><td>전 종목 검색, 서비스 외 표시</td></tr>
+      <tr><td>04</td><td><strong>가이던스</strong></td><td class="mono">guidance</td><td class="num">191</td><td>주요 8종목, FY2025~FY2027Q4</td><td><span class="tag db">DB만</span></td><td>종목 리포트</td></tr>
+      <tr><td>05</td><td><strong>판정</strong></td><td class="mono">verdict</td><td class="num">191</td><td>가이던스마다 1건</td><td><span class="tag db">DB만</span></td><td>이행 여부, 진행률</td></tr>
+      <tr><td>06</td><td><strong>신뢰도·리스크</strong></td><td class="mono">score</td><td class="num">8</td><td>주요 8종목 (등급 7, 판정 대기 1)</td><td><span class="tag db">DB만</span></td><td>리스크 화면, 포트폴리오</td></tr>
+      <tr><td>07</td><td><strong>실적</strong></td><td class="mono">actual</td><td class="num">91,158</td><td>416개 회사, XBRL</td><td><span class="tag db">DB만</span></td><td>실적 추이, 가이던스 대비 그래프</td></tr>
+      <tr><td>08</td><td><strong>주가</strong></td><td class="mono">price</td><td class="num">215,152</td><td>415개 종목, 2024-11-06 ~ 2026-12-10 일별</td><td><span class="tag db">DB만</span></td><td>발표 전후 주가 반응</td></tr>
+      <tr><td>09</td><td><strong>공시</strong></td><td class="mono">filing</td><td class="num">공시 6,659 · 문서 3,895</td><td>416개 회사, 2024-11-01 ~ 2026-12-09</td><td><span class="tag db">DB만</span></td><td>공시 타임라인, 원문 링크</td></tr>
+      <tr><td>10</td><td><strong>검색·질의응답·근거</strong></td><td class="mono">/search · /ask · /evidence</td><td class="num">문단 23,697</td><td>415개 종목, 질의응답 기본 최근 6개월</td><td><span class="tag api">API 제공</span></td><td>질의응답, 근거 원문</td></tr>
+      <tr><td>11</td><td><strong>운영</strong></td><td class="mono">job_run · v_storage_usage</td><td class="num">수집 기록 25</td><td>수집·용량·임베딩 상태</td><td><span class="tag db">DB만</span></td><td>마지막 갱신 시각, 관리자</td></tr>
+      <tr><td>13</td><td>수정 이력·서술 요약·피드</td><td class="mono">guidance_revision · narrative</td><td class="num">0</td><td>데모 후</td><td><span class="tag none">없음</span></td><td>(데모 후)</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="ticker">
+  <span class="sec-no">03</span>
+  <h2>종목과 서비스 상태 <span class="tag db">DB만</span></h2>
+  <p>모든 화면의 출발점이다. 종목을 찾고, 이 서비스가 그 종목에 대해 무엇을 보여 줄 수 있는지(서비스 상태)와 그 이유를 함께 보여 준다. 원천: 뷰 <span class="mono">v_ticker_search</span> (테이블 <span class="mono">company</span> + <span class="mono">ticker</span>).</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>필드</th><th>형식</th><th>뜻</th><th>예시</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">ticker</td><td>문자</td><td>종목 코드. 한 회사에 여러 티커가 있을 수 있다(예: META, METAM)</td><td class="mono">NVDA</td></tr>
+      <tr><td class="mono">exchange</td><td>문자</td><td>거래소: Nasdaq 4,367 · NYSE 3,261 · OTC 2,600 · CBOE 44 · TXSE 14 · 없음 170</td><td class="mono">Nasdaq</td></tr>
+      <tr><td class="mono">name</td><td>문자</td><td>회사명 (SEC 등록명, 영문)</td><td class="mono">NVIDIA CORP</td></tr>
+      <tr><td class="mono">cik</td><td>문자</td><td>SEC 회사 번호. 다른 데이터와 잇는 키</td><td class="mono">0001045810</td></tr>
+      <tr><td class="mono">service_status</td><td>값 4개</td><td>서비스 상태 (12장)</td><td class="mono">service</td></tr>
+      <tr><td class="mono">service_reason</td><td>문장</td><td>서비스 상태의 이유. 화면에 그대로 쓴다</td><td>8-K 실적 발표에 숫자 가이던스 있음</td></tr>
+      <tr><td class="mono">guidance_grade</td><td>A · B · N · 없음</td><td>가이던스 공시 수준. A 제목 있는 가이던스 328 · B 문장 속 가이던스 87 · N 없음 85 · 미조사 7,512</td><td class="mono">A</td></tr>
+      <tr><td class="mono">is_featured</td><td>참·거짓</td><td>주요 종목(판정·리스크가 있는 8종목) 여부</td><td class="mono">true</td></tr>
+    </tbody></table></div>
+  <div class="tablebox"><table>
+    <thead><tr><th>service_status</th><th class="num">회사 수</th><th>이유 문구 (service_reason)</th><th>화면에서</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pill ok">service</span></td><td class="num">415</td><td>8-K 실적 발표에 숫자 가이던스 있음 (328) / … (제목 없이 문장으로 제시) (87)</td><td>검색·질의응답 가능. 주요 8종목은 판정·리스크까지</td></tr>
+      <tr><td><span class="pill warn">limited</span></td><td class="num">85</td><td>8-K 실적 발표에 숫자 가이던스 없음 (컨퍼런스콜에서만 제시하거나 미제공)</td><td>"제한 서비스"와 이유 표시. 질의응답은 결과 없음 안내</td></tr>
+      <tr><td><span class="pill hold">pending</span></td><td class="num">5,546</td><td>가이던스 미조사 — 조회하면 분석</td><td>"아직 분석 전" 표시</td></tr>
+      <tr><td><span class="pill bad">excluded</span></td><td class="num">1,966</td><td>장외(OTC) 또는 거래소 정보 없음 — 실적 발표 8-K가 드물어 대상에서 제외</td><td>"서비스 외 기업"과 이유 표시</td></tr>
+    </tbody></table></div>
+  <pre class="ex">{ "ticker": "AAPL", "exchange": "Nasdaq", "name": "Apple Inc.", "cik": "0000320193",
+  "service_status": "limited",
+  "service_reason": "8-K 실적 발표에 숫자 가이던스 없음 (컨퍼런스콜에서만 제시하거나 미제공)",
+  "guidance_grade": "N", "is_featured": false }</pre>
+</section>
+
+<section id="guidance">
+  <span class="sec-no">04</span>
+  <h2>가이던스 <span class="tag db">DB만</span></h2>
+  <p>기업이 실적 발표(8-K)에서 제시한 앞으로의 목표치다. 규칙 추출(C, <span class="mono">rule:v1</span>)로 주요 8종목 191건을 적재했고, 인용문은 모두 원문과 일치한다. 원천: 테이블 <span class="mono">guidance</span>.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>필드</th><th>형식</th><th>뜻</th><th>예시 (NVDA, id 296)</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">id</td><td>정수</td><td>가이던스 번호</td><td class="mono">296</td></tr>
+      <tr><td class="mono">metric</td><td>값</td><td>지표: revenue 61 · eps 31 · operating_margin 24 · operating_expenses 18 · gross_margin 16 · operating_income 15 · capex 10 · noninterest_expense 8 · operating_cash_flow 8</td><td class="mono">revenue</td></tr>
+      <tr><td class="mono">basis</td><td>값</td><td>회계 기준: gaap 29 · non_gaap 48 · unknown 114. non-GAAP은 판정하지 않고 참고로 둔다</td><td class="mono">unknown</td></tr>
+      <tr><td class="mono">segment</td><td>문자 · 없음</td><td>부문 가이던스면 부문 이름</td><td class="mono">null</td></tr>
+      <tr><td class="mono">period_label</td><td>문자</td><td>회사 회계연도 기준 기간. 분기 <span class="mono">FY2027Q3</span>, 연간 <span class="mono">FY2027</span></td><td class="mono">FY2027Q3</td></tr>
+      <tr><td class="mono">period_start · period_end</td><td>날짜</td><td>그 기간의 실제 날짜</td><td class="mono">2026-07-27 ~ 2026-10-25</td></tr>
+      <tr><td class="mono">value_type</td><td>값</td><td>값 모양: range 89(범위) · plus_minus 22(±) · point 42(한 값) · growth 38(성장률 %)</td><td class="mono">plus_minus</td></tr>
+      <tr><td class="mono">value_low · value_high</td><td>숫자</td><td>범위의 하단·상단. ±는 환산한 범위</td><td class="mono">105840000000 · 110160000000</td></tr>
+      <tr><td class="mono">value_point</td><td>숫자 · 없음</td><td>한 값이나 ±의 가운데 값</td><td class="mono">108000000000</td></tr>
+      <tr><td class="mono">unit</td><td>값</td><td>USD · USD/share(EPS) · %(이익률, 성장률)</td><td class="mono">USD</td></tr>
+      <tr><td class="mono">quote</td><td>문장</td><td>원문 인용 (영문)</td><td>• Revenue is expected to be $108.0 billion, plus or minus 2%.</td></tr>
+      <tr><td class="mono">announced_at</td><td>날짜</td><td>가이던스를 발표한 공시 제출일</td><td class="mono">2026-08-26</td></tr>
+      <tr><td class="mono">source_accession</td><td>문자</td><td>출처 공시 번호 (09장과 연결)</td><td class="mono">0001045810-26-000073</td></tr>
+      <tr><td class="mono">source_chunk_id</td><td>정수</td><td><strong>근거 문단 번호.</strong> <span class="mono">GET /evidence/143</span>으로 원문과 SEC 링크를 받는다 (191/191 연결)</td><td class="mono">143</td></tr>
+      <tr><td class="mono">extractor · confidence</td><td>문자 · 0~1</td><td>추출 방식과 신뢰도</td><td class="mono">rule:v1 · 0.9</td></tr>
+    </tbody></table></div>
+  <ul class="small">
+    <li>성장률 가이던스는 <span class="mono">value_type = growth</span>, <span class="mono">unit = %</span>다. 예: HD FY2026 매출 성장률 2.5~4.5%.</li>
+    <li><strong>같은 가이던스의 재확인.</strong> 회사가 다음 분기 실적 발표에서 같은 가이던스를 그대로 유지하면(“maintains”, “reaffirms”) 발표마다 한 행씩 저장된다. 191건 중 서로 다른 가이던스는 167건이고, 16묶음 40행이 이렇게 반복된 것이다(예: HD FY2026 3종류를 2/24·5/19·8/18에 반복 → 9행). 중복 오류가 아니라 “언제 유지했는가”를 담은 기록이다. 화면은 <span class="mono">metric · basis · period_label</span>로 묶어 한 가이던스의 발표 이력(최초 → 유지 → 상향·하향)으로 보여 준다. 값이 바뀐 발표(예: CRM FY2027 매출 2/25 $45.8~46.2B → 5/27 $45.9~46.2B → 8/26 $46.1~46.4B)도 같은 묶음의 이력이다.</li>
+    <li>알려진 추출 한계: “slightly under 12%”와 “slightly above 12%”가 모두 12~12로 저장되는 등 근사 표현은 값이 뭉개진다(CRM 구독 매출 성장률, 판정은 참고).</li>
+  </ul>
+</section>
+
+<section id="verdict">
+  <span class="sec-no">05</span>
+  <h2>판정 (가이던스 대비 실적) <span class="tag db">DB만</span></h2>
+  <p>서비스의 핵심 결과다. 가이던스 목표치와 그 기간의 실제 실적(최초 보고값)을 맞대어 상회·부합·하회를 정한다. 가이던스마다 현재 판정 1건(<span class="mono">is_current = true</span>). 원천: 테이블 <span class="mono">verdict</span>, 판정 규칙 v1(C).</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>필드</th><th>형식</th><th>뜻</th><th>예시 (NVDA FY2027Q3 매출)</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">guidance_id</td><td>정수</td><td>판정한 가이던스 (04장)</td><td class="mono">296</td></tr>
+      <tr><td class="mono">status</td><td>값 5개</td><td>판정 (아래 표)</td><td class="mono">above</td></tr>
+      <tr><td class="mono">actual_id</td><td>정수 · 없음</td><td>맞댄 실적 (07장). 대기·참고는 없음</td><td class="mono">194419 → $115,844M</td></tr>
+      <tr><td class="mono">surprise_pct</td><td>%</td><td>가이던스 대비 실적 차이. 범위는 가운데 값 기준</td><td class="mono">7.26</td></tr>
+      <tr><td class="mono">distance_grade</td><td>1~5</td><td>벗어난 정도: 1 큰 하회 · 2 근접 하회(5% 이내) · 3 부합 · 4 근접 상회 · 5 큰 상회</td><td class="mono">5</td></tr>
+      <tr><td class="mono">progress_pct</td><td>% · 없음</td><td>진행 중인 연간 가이던스의 누적 달성률 (대기 중 13건). 예: AMZN FY2026 설비투자 87.8%</td><td class="mono">null</td></tr>
+      <tr><td class="mono">evidence_chunk_ids</td><td>정수 목록</td><td>판정 근거 문단 (<span class="mono">/evidence</span>로 원문)</td><td class="mono">[143]</td></tr>
+      <tr><td class="mono">rule_version · judged_at</td><td>문자 · 시각</td><td>판정 규칙 버전과 판정 시각</td><td class="mono">v1 · 2026-12-10</td></tr>
+    </tbody></table></div>
+  <div class="tablebox"><table>
+    <thead><tr><th>status</th><th>화면 표기</th><th class="num">건수</th><th>규칙 (v1)</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">above</td><td><span class="pill ok">상회</span></td><td class="num">40</td><td>실적이 범위 위. 한 값 가이던스는 +10% 초과</td></tr>
+      <tr><td class="mono">within</td><td><span class="pill ok">부합</span></td><td class="num">25</td><td>실적이 범위 안. 한 값 가이던스는 ±10% 안</td></tr>
+      <tr><td class="mono">below</td><td><span class="pill bad">하회</span></td><td class="num">6</td><td>실적이 범위 아래. 한 값 가이던스는 −10% 미만</td></tr>
+      <tr><td class="mono">pending</td><td><span class="pill hold">대기</span></td><td class="num">32</td><td>기간이 아직 끝나지 않았거나 실적이 아직 없음</td></tr>
+      <tr><td class="mono">reference</td><td><span class="pill hold">참고</span></td><td class="num">88</td><td>판정하지 않음: non-GAAP, 부문 가이던스, GAAP 여부가 없는 이익·비용·EPS·이익률 지표, 비교할 실적 지표가 없는 경우</td></tr>
+    </tbody></table></div>
+  <ul class="small">
+    <li>기준 실적은 최초 보고값이다. 성장률은 전년 같은 기간 최초 보고값으로, 이익률은 이익 ÷ 매출 × 100으로 계산한다.</li>
+    <li>금액 가이던스 판정 44건은 독립 재계산과 모두 일치했다(시나리오 테스트 S11).</li>
+    <li><strong>대기·참고의 가이던스별 사유</strong>는 엔진이 계산하지만 아직 DB에 저장하지 않는다. 저장하고 함께 제공하기로 정했다(14장 결정 3, C 요청 R-023). 저장 전까지 화면은 위 규칙 표의 일반 설명을 쓴다.</li>
+  </ul>
+  <pre class="ex">{ "guidance_id": 296, "status": "above", "actual_id": 194419, "surprise_pct": 7.26,
+  "distance_grade": 5, "progress_pct": null, "evidence_chunk_ids": [143],
+  "rule_version": "v1", "judged_at": "2026-12-10T11:12:21Z" }</pre>
+</section>
+
+<section id="risk">
+  <span class="sec-no">06</span>
+  <h2>신뢰도와 리스크 <span class="tag db">DB만</span></h2>
+  <p>종목별로 판정을 묶어 "이 회사의 가이던스를 얼마나 믿을 수 있는가"와 "다음 가이던스를 못 지킬 위험"을 보여 준다. 원천: 테이블 <span class="mono">score</span>(종목·기준일마다 1행), 규칙 v1(C).</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>필드</th><th>형식</th><th>뜻</th><th>예시 (NVDA)</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">as_of</td><td>날짜</td><td>계산 기준일. 종목마다 최신 1행을 쓴다</td><td class="mono">2026-12-10</td></tr>
+      <tr><td class="mono">credibility</td><td>0~100</td><td>신뢰도. 적중 1점, 근접 미달 0.5점, 큰 미달 0점을 매출·EPS 1.5배, 1년마다 절반 가중으로 평균</td><td class="mono">97.7</td></tr>
+      <tr><td class="mono">hit_rate</td><td>0~1</td><td>적중률: (부합 + 좋은 쪽으로 벗어남) ÷ 판정 수. 비용 지표는 덜 쓰면 좋은 쪽</td><td class="mono">0.952</td></tr>
+      <tr><td class="mono">n_judged</td><td>정수</td><td>판정된(상회·부합·하회) 가이던스 수</td><td class="mono">21</td></tr>
+      <tr><td class="mono">style</td><td>값 4개 · 없음</td><td>가이던스 성향: accurate 정확 · conservative 보수적 · aggressive 공격적 · mixed 혼재. 판정 3건 미만이면 없음</td><td class="mono">accurate</td></tr>
+      <tr><td class="mono">risk_likelihood</td><td>1~5</td><td>발생가능성: 최근 1년 미달 비율 60% + 연간 가이던스 진행률 부족 40%</td><td class="mono">1</td></tr>
+      <tr><td class="mono">risk_impact</td><td>1~5</td><td>영향도: 미달 폭 평균(2%·5%·10% 경계) + 매출·EPS 미달이면 1 가산</td><td class="mono">1</td></tr>
+      <tr><td class="mono">risk_grade</td><td>값 3개 · 없음</td><td>발생가능성 × 영향도 ≤ 6 low 낮음 · ≤ 12 medium 보통 · 그 위 high 높음</td><td class="mono">low</td></tr>
+    </tbody></table></div>
+  <div class="tablebox"><table>
+    <thead><tr><th>종목</th><th class="num">신뢰도</th><th class="num">적중률</th><th class="num">판정 수</th><th>성향</th><th class="num">가능성 × 영향</th><th>등급</th></tr></thead>
+    <tbody>
+      <tr><td>NVDA</td><td class="num">97.7</td><td class="num">0.952</td><td class="num">21</td><td>정확</td><td class="num">1 × 1</td><td><span class="pill ok">낮음</span></td></tr>
+      <tr><td>AMZN</td><td class="num">100</td><td class="num">1.000</td><td class="num">7</td><td>보수적</td><td class="num">1 × 1</td><td><span class="pill ok">낮음</span></td></tr>
+      <tr><td>CRM</td><td class="num">98.4</td><td class="num">0.950</td><td class="num">20</td><td>보수적</td><td class="num">1 × 1</td><td><span class="pill ok">낮음</span></td></tr>
+      <tr><td>LLY</td><td class="num">100</td><td class="num">1.000</td><td class="num">3</td><td>보수적</td><td class="num">1 × 1</td><td><span class="pill ok">낮음</span></td></tr>
+      <tr><td>WMT</td><td class="num">100</td><td class="num">1.000</td><td class="num">5</td><td>보수적</td><td class="num">1 × 1</td><td><span class="pill ok">낮음</span></td></tr>
+      <tr><td>META</td><td class="num">90.1</td><td class="num">0.818</td><td class="num">11</td><td>보수적</td><td class="num">3 × 4</td><td><span class="pill warn">보통</span></td></tr>
+      <tr><td>PG</td><td class="num">58.3</td><td class="num">0.250</td><td class="num">4</td><td>공격적</td><td class="num">3 × 4</td><td><span class="pill warn">보통</span></td></tr>
+      <tr><td>HD</td><td class="num">—</td><td class="num">—</td><td class="num">0</td><td>—</td><td class="num">—</td><td><span class="pill hold">판정 대기</span></td></tr>
+    </tbody></table></div>
+  <p class="small muted">포트폴리오 점수는 C의 Python 함수 <span class="mono">portfolio_score(cur, owner)</span>가 계산하며 DB에는 저장되지 않는다. API에서 불러 쓴다.</p>
+
+  <h3 id="risk-status">리스크 상태와 "판정 대기" 사유</h3>
+  <p>데이터가 없어 등급을 계산할 수 없는 종목을 빈칸으로 두면 화면이 깨지거나 "위험 없음"으로 오해된다. 그래서 리스크에 <strong>상태</strong>를 두고, 등급이 없을 때는 <strong>왜 없는지 사유</strong>를 함께 보여 준다.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>리스크 상태</th><th>조건</th><th>화면 표시</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pill ok">등급 산정</span> <span class="mono">graded</span></td><td>서비스 대상이고 판정된 가이던스가 1건 이상</td><td>등급(낮음·보통·높음), 신뢰도, 성향, 가능성 × 영향</td></tr>
+      <tr><td><span class="pill hold">판정 대기</span> <span class="mono">pending</span></td><td>서비스 대상이지만 판정된 가이던스가 0건 (<span class="mono">n_judged = 0</span>)</td><td>"판정 대기"와 사유 문구 (아래 규칙)</td></tr>
+      <tr><td><span class="pill bad">서비스 외</span> <span class="mono">not_covered</span></td><td>서비스 상태가 limited · excluded · pending이거나 주요 종목이 아님</td><td>서비스 상태의 이유(<span class="mono">service_reason</span>)를 그대로</td></tr>
+    </tbody></table></div>
+  <p><strong>판정 대기 사유 문구 규칙</strong>. 그 종목의 판정 건수로 만든다. DB 변경 없이 API에서 만들 수 있다.</p>
+  <pre class="ex">판정 대기 — 판정 가능한 가이던스가 아직 없습니다.
+가이던스 {전체}건 중 {대기}건은 실적 발표 대기({기간}, {가장 이른 기간 종료일} 종료 후 발표),
+{참고}건은 판정 제외 지표({참고 지표})입니다.</pre>
+  <p class="small" style="margin-top:8px">HD에 적용한 예 (2026-12-11 데이터. 겹쳐 저장된 행을 하나로 묶은 수)</p>
+  <pre class="ex">{ "ticker": "HD", "risk_status": "pending", "risk_grade": null, "n_judged": 0,
+  "risk_reason": "판정 대기 — 판정 가능한 가이던스가 아직 없습니다. 가이던스 3건 중 1건은 실적 발표 대기(FY2026 매출 성장률, 2027-01-31 종료 후 발표), 2건은 판정 제외 지표(영업이익률, 비GAAP 영업이익률)입니다.",
+  "counts": { "guidance": 3, "pending": 1, "reference": 2, "judged": 0 } }</pre>
+  <p class="small muted" style="margin-top:8px">DB 원본 기준으로는 9건(대기 3 · 참고 6)이다. 같은 가이던스 3종류를 2/24·5/19·8/18 실적 발표에서 반복(재확인)한 것이라, 사유 문구에는 묶은 수를 쓴다(04장).</p>
+</section>
+
+<section id="actual">
+  <span class="sec-no">07</span>
+  <h2>실적 <span class="tag db">DB만</span></h2>
+  <p>SEC XBRL(10-Q·10-K)에서 가져온 실제 재무 실적이다. 판정의 기준이 되며, 추이 그래프에 쓴다. 원천: 테이블 <span class="mono">actual</span>, 판정용은 뷰 <span class="mono">v_actual_first</span>(최초 보고값만). 416개 회사.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>필드</th><th>형식</th><th>뜻</th><th>예시 (NVDA FY2027 Q3 매출)</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">metric</td><td>값</td><td>지표: net_income 14,326 · revenue 12,662 · eps 11,596 · operating_income 10,631 · operating_cash_flow 10,081 · capex 8,950 · cost_of_revenue 8,371 · operating_expenses 7,044 · gross_profit 5,618 등</td><td class="mono">revenue</td></tr>
+      <tr><td class="mono">concept</td><td>문자</td><td>원래 XBRL 항목명</td><td class="mono">Revenues</td></tr>
+      <tr><td class="mono">fiscal_year · fiscal_period</td><td>정수 · 문자</td><td>회사 회계연도와 분기(Q1~Q4) 또는 연간(FY)</td><td class="mono">2027 · Q3</td></tr>
+      <tr><td class="mono">period_start · period_end · duration_days</td><td>날짜 · 정수</td><td>실적 기간</td><td class="mono">2026-07-27 ~ 2026-10-25 · 90</td></tr>
+      <tr><td class="mono">value · unit</td><td>숫자 · 문자</td><td>값과 단위</td><td class="mono">115844000000 · USD</td></tr>
+      <tr><td class="mono">form · filed_at · accession</td><td>문자 · 날짜</td><td>실적이 실린 공시</td><td class="mono">10-Q · 2026-12-09</td></tr>
+      <tr><td class="mono">is_first_reported</td><td>참·거짓</td><td>처음 보고된 값인지 (나중 정정값과 구분). 판정은 최초 보고값</td><td class="mono">true</td></tr>
+      <tr><td class="mono">is_derived · derived_from</td><td>참·거짓 · 목록</td><td>다른 값으로 계산해 만든 값인지 (예: 4분기 = 연간 − 1~3분기)</td><td class="mono">false</td></tr>
+    </tbody></table></div>
+  <p class="small muted">알려진 한계: 10-Q의 "최근 12개월" 합계가 연간(FY)으로 저장된 경우가 있다. 판정에서는 제외되지만, 추이 그래프에 그대로 쓰면 튄다. 화면은 <span class="mono">duration_days</span>로 분기(약 90일)와 연간(약 365일)을 거른다.</p>
+</section>
+
+<section id="price">
+  <span class="sec-no">08</span>
+  <h2>주가 <span class="tag db">DB만</span></h2>
+  <p>서비스 대상 415개 종목의 일별 종가. 실적·가이던스 발표 전후의 주가 반응을 보여 줄 때 쓴다. 원천: 테이블 <span class="mono">price</span>, 2024-11-06 ~ 2026-12-10.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>필드</th><th>형식</th><th>뜻</th><th>예시</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">ticker · date</td><td>문자 · 날짜</td><td>종목과 거래일</td><td class="mono">NVDA · 2026-12-10</td></tr>
+      <tr><td class="mono">close</td><td>숫자</td><td>종가 (분할·배당 조정)</td><td class="mono">125.57</td></tr>
+      <tr><td class="mono">source</td><td>문자</td><td>출처</td><td class="mono">yahoo_adj</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="filing">
+  <span class="sec-no">09</span>
+  <h2>공시 <span class="tag db">DB만</span></h2>
+  <p>수집한 SEC 공시와 그 안의 문서다. 종목 공시 타임라인과 원문 링크에 쓴다. 원천: 테이블 <span class="mono">filing</span>(6,659건, 416개 회사, 2024-11-01 ~ 2026-12-09)과 <span class="mono">raw_document</span>(3,895건).</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>필드</th><th>형식</th><th>뜻</th><th>예시 (NVDA 3분기 실적 발표)</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">filing.accession</td><td>문자</td><td>공시 번호 (가이던스·실적·문단과 연결)</td><td class="mono">0001045810-26-000088</td></tr>
+      <tr><td class="mono">filing.form · items</td><td>문자 · 목록</td><td>서식(8-K, 10-Q, 10-K)과 8-K 항목(2.02 실적 발표 등)</td><td class="mono">8-K · [2.02, 9.01]</td></tr>
+      <tr><td class="mono">filing.filed_at · period_end</td><td>날짜</td><td>제출일과 보고 기간 말</td><td class="mono">2026-11-17</td></tr>
+      <tr><td class="mono">filing.is_earnings</td><td>참·거짓</td><td>실적 발표 공시인지</td><td class="mono">true</td></tr>
+      <tr><td class="mono">filing.url</td><td>주소</td><td>SEC 원문</td><td class="mono small">https://www.sec.gov/Archives/edgar/data/1045810/…/nvda-20261117.htm</td></tr>
+      <tr><td class="mono">raw_document.doc_role</td><td>값</td><td>문서 종류: press_release 3,396 · other 325 · presentation 81 · primary(10-Q·10-K 본문) 69 · cfo_commentary 18 · shareholder_letter 6</td><td class="mono">cfo_commentary</td></tr>
+      <tr><td class="mono">raw_document.guidance_grade · guidance_metrics</td><td>A·B·N · 목록</td><td>그 문서의 가이던스 수준과 들어 있는 지표</td><td class="mono">A · [gross_margin, opex, revenue]</td></tr>
+      <tr><td class="mono">raw_document.url · name</td><td>주소 · 문자</td><td>문서 원문</td><td class="mono">q3fy27cfocommentary.htm</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="api">
+  <span class="sec-no">10</span>
+  <h2>검색·질의응답·근거 API <span class="tag api">API 제공</span></h2>
+  <p>지금 배포된 API로 받을 수 있다. 배포 주소는 공개 저장소에 적지 않고 팀 메신저로 공유한다. Swagger 문서는 <span class="mono">/docs</span>. 형식은 COLLAB 3.3에 확정되어 있다.</p>
+  <div class="tablebox"><table style="min-width:900px">
+    <thead><tr><th>경로</th><th>입력</th><th>돌려주는 것</th><th>응답 시간 (12/11)</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">GET /search</td><td><span class="mono">q</span> 질문(2자 이상, 한·영), <span class="mono">ticker</span>, <span class="mono">k</span> 1~20(기본 5), <span class="mono">section</span> outlook·results·quote·mdna·business·other(여러 개 가능), <span class="mono">all_dates</span>(기본 false = 최근 6개월)</td><td><span class="mono">ticker</span>, <span class="mono">since</span>, <span class="mono">hits[]</span>: <span class="mono">id, accession, section, similarity, filed_at, url, text</span>. 결과가 없으면 <span class="mono">service_status, reason</span></td><td>약 3초</td></tr>
+      <tr><td class="mono">POST /ask</td><td><span class="mono">{question, ticker, all_dates}</span></td><td><span class="mono">answer</span>(한국어, 문장마다 [n]), <span class="mono">sources[]</span>: <span class="mono">n, chunk_id, accession, filed_at, section, similarity, url, text</span>, <span class="mono">cited</span>(실제 인용 번호), <span class="mono">model</span>, <span class="mono">since</span></td><td>약 6~16초 (가끔 20초 넘음)</td></tr>
+      <tr><td class="mono">GET /evidence/{chunk_id}</td><td>문단 번호 (<span class="mono">guidance.source_chunk_id</span>, <span class="mono">verdict.evidence_chunk_ids</span>, <span class="mono">sources[].chunk_id</span>)</td><td><span class="mono">chunk_id, ticker, accession, form, filed_at, section, url, text</span></td><td>1초 미만</td></tr>
+      <tr><td class="mono">GET /health</td><td>없음</td><td><span class="mono">{"status": "ok"}</span>. 무료 서버를 깨울 때</td><td>잠든 뒤 첫 요청 10~60초</td></tr>
+      <tr><td>오류</td><td>없는 종목·문단, 잘못된 입력</td><td>404 <span class="mono">{"detail": "ZZZZ: 종목을 찾을 수 없습니다"}</span> · 422 입력 검증 오류</td><td></td></tr>
+    </tbody></table></div>
+  <ul class="small">
+    <li><strong>문단 구간(section)</strong>: outlook 전망 9,549 · quote 경영진 발언 4,857 · other 기타 4,562 · results 실적 3,583 · mdna 경영진 분석(10-Q·10-K) 1,124 · business 사업 22</li>
+    <li><strong>질의응답이 하는 일</strong>: 가이던스 값, 실적 값, 경영진 발언 요약, 그리고 "가이던스를 상회·부합·하회했는가" 판단(근거 번호 포함). 공시에 없는 내용은 "제공된 공시에서 확인할 수 없습니다"로 답한다.</li>
+    <li><strong>가이던스 대비 실적 확인 프롬프트</strong>: "{회사}의 {기간} {지표} 가이던스와 실제 {지표}을 비교해서, 가이던스를 상회·부합·하회 중 어디에 해당하는지 가이던스 값과 실제 값을 들어 알려주세요."</li>
+  </ul>
+  <pre class="ex">POST /ask  {"question": "다음 분기 매출 가이던스는 얼마인가요?", "ticker": "NVDA"}
+→ { "question": "…", "ticker": "NVDA",
+    "answer": "… 2027 회계연도 4분기 매출 가이던스는 $130.0 billion ± 3%입니다 [2]. …",
+    "sources": [ { "n": 1, "chunk_id": 143, "accession": "0001045810-26-000073", "filed_at": "2026-08-26",
+                   "section": "outlook", "similarity": 0.692, "url": "https://www.sec.gov/…", "text": "Outlook …" },
+                 { "n": 2, "chunk_id": 42, "filed_at": "2026-11-17", "section": "outlook", … } ],
+    "cited": [1, 2], "model": "gemini-3.8-flash", "since": "2026-06-14" }</pre>
+</section>
+
+<section id="ops">
+  <span class="sec-no">11</span>
+  <h2>운영 <span class="tag db">DB만</span></h2>
+  <div class="tablebox"><table>
+    <thead><tr><th>원천</th><th>필드</th><th>화면에서</th><th>예시</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">job_run</td><td><span class="mono">kind</span>(ingest 수집 · price 주가 · universe 종목 목록), <span class="mono">trigger</span>(schedule · manual), <span class="mono">status, n_new_filings, n_documents, n_errors, started_at, finished_at</span></td><td>"마지막 갱신 시각", 관리자 화면</td><td class="mono">universe · schedule · success · 2026-12-11 11:39 UTC</td></tr>
+      <tr><td class="mono">v_storage_usage</td><td><span class="mono">table_name, total, indexes, approx_rows, pct_of_500mb</span></td><td>관리자: DB 용량 (무료 한도 500MB)</td><td class="mono">document_chunk 236 MB · 47.2%</td></tr>
+      <tr><td class="mono">v_embedding_queue</td><td><span class="mono">cik, pending, embedded, last_embedded_at</span></td><td>관리자: 검색에 아직 안 들어간 문단 수</td><td class="mono">대기 0 · 완료 23,697</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="enum">
+  <span class="sec-no">12</span>
+  <h2>상태 값과 화면 표기</h2>
+  <p>화면은 아래 한국어 표기를 쓴다. 값이 없을 때 빈칸 대신 쓰는 문구도 함께 정했다.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>필드</th><th>값 → 화면 표기</th><th>값이 없을 때</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">service_status</td><td>service 서비스 · limited 제한 서비스 · pending 분석 전 · excluded 서비스 외</td><td>—</td></tr>
+      <tr><td class="mono">guidance_grade</td><td>A 가이던스 명시 · B 문장 속 가이던스 · N 가이던스 없음</td><td>미조사</td></tr>
+      <tr><td class="mono">basis</td><td>gaap GAAP · non_gaap 비GAAP · unknown 기준 미표기</td><td>—</td></tr>
+      <tr><td class="mono">value_type</td><td>range 범위 · plus_minus ± · point 단일 값 · growth 성장률</td><td>—</td></tr>
+      <tr><td class="mono">verdict.status</td><td>above 상회 · within 부합 · below 하회 · pending 대기 · reference 참고</td><td>판정 전</td></tr>
+      <tr><td class="mono">distance_grade</td><td>1 큰 하회 · 2 근접 하회 · 3 부합 · 4 근접 상회 · 5 큰 상회</td><td>—</td></tr>
+      <tr><td class="mono">style</td><td>accurate 정확 · conservative 보수적 · aggressive 공격적 · mixed 혼재</td><td>판정 3건 미만</td></tr>
+      <tr><td class="mono">risk_grade</td><td>low 낮음 · medium 보통 · high 높음</td><td>판정 대기 + 사유 (06장)</td></tr>
+      <tr><td class="mono">section</td><td>outlook 전망 · results 실적 · quote 경영진 발언 · mdna 경영진 분석 · business 사업 · other 기타</td><td>—</td></tr>
+      <tr><td class="mono">doc_role</td><td>press_release 보도자료 · presentation 발표자료 · cfo_commentary CFO 코멘트 · shareholder_letter 주주서한 · primary 본문 · other 기타</td><td>—</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="missing">
+  <span class="sec-no">13</span>
+  <h2>아직 없는 데이터</h2>
+  <div class="tablebox"><table>
+    <thead><tr><th>데이터</th><th>원천</th><th>상태</th><th>화면 대안</th></tr></thead>
+    <tbody>
+      <tr><td>가이던스 수정 이력 (상향·하향)</td><td class="mono">guidance_revision</td><td><span class="tag none">없음</span> 데모 후(C-2)</td><td>질의응답이 공시 간 변화를 설명한다(예: WMT 2월 → 8월 → 11월)</td></tr>
+      <tr><td>경영진 발언·전략 요약</td><td class="mono">narrative</td><td><span class="tag none">없음</span> 데모 후(B-4)</td><td>질의응답으로 발언을 묻는다</td></tr>
+      <tr><td>모니터링 피드</td><td>—</td><td><span class="tag none">없음</span> 데모 후(D-4)</td><td>판정의 <span class="mono">judged_at</span>, 공시 <span class="mono">filed_at</span> 최신순</td></tr>
+      <tr><td>포트폴리오 저장</td><td>—</td><td><span class="tag none">없음</span></td><td>화면(브라우저)에 종목 목록 보관, 점수는 <span class="mono">portfolio_score</span></td></tr>
+      <tr><td>외국 기업(6-K·20-F), 비GAAP 대조, 정성 가이던스</td><td>—</td><td><span class="tag none">없음</span> 기한 후</td><td>—</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="next">
+  <span class="sec-no">14</span>
+  <h2>UI를 위한 API 경로 제안</h2>
+  <p>03~09장의 데이터는 DB에만 있다. 시연 흐름(종목 검색 → 종목 리포트 → 리스크 → 질의응답)에 필요한 최소 경로를 제안한다. 기존 API 앱(<span class="mono">app/api/main.py</span>)에 붙이면 같은 주소로 배포된다.</p>
+  <div class="tablebox"><table style="min-width:900px">
+    <thead><tr><th>경로 (제안)</th><th>담는 데이터</th><th>화면</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">GET /tickers?q=</td><td>03 종목 검색 (티커·회사명 앞부분 일치), 서비스 상태·사유</td><td>전 종목 검색 (D-2)</td></tr>
+      <tr><td class="mono">GET /companies/{ticker}</td><td>03 + 04 가이던스(겹친 행 묶음) + 05 판정 + 06 신뢰도·리스크 상태·사유</td><td>종목 리포트</td></tr>
+      <tr><td class="mono">GET /risk</td><td>06 주요 종목 전체: 등급 또는 판정 대기 사유, 가능성 × 영향</td><td>리스크 화면 (D-5)</td></tr>
+      <tr><td class="mono">POST /portfolio</td><td>종목 목록 → <span class="mono">portfolio_score</span></td><td>포트폴리오</td></tr>
+      <tr><td class="mono">GET /companies/{ticker}/actuals · /prices</td><td>07 실적 추이(분기·연간), 08 주가</td><td>그래프</td></tr>
+      <tr><td>이미 있음</td><td class="mono">/search · /ask · /evidence</td><td>질의응답, 근거 원문</td></tr>
+    </tbody></table></div>
+  <h3>결정할 것</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>#</th><th>결정</th><th>권고</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>위 API 경로를 누가 만드는가</td><td><strong>확정 (12-11)</strong>: UI를 만드는 사람이 필요한 API를 같은 앱에 구현한다. 응답 모양은 COLLAB 3.3에 먼저 적는다</td></tr>
+      <tr><td>2</td><td>화면 기술</td><td><strong>확정 (12-11)</strong>: Vercel 배포. 배포 후 API의 <span class="mono">CORS_ORIGINS</span>에 화면 주소 등록</td></tr>
+      <tr><td>3</td><td>가이던스별 대기·참고 사유를 DB에 저장할지</td><td><strong>확정 (12-11)</strong>: 저장하고 API로 함께 제공한다. 엔진의 <span class="mono">note</span>를 <span class="mono">verdict</span>에 남기도록 C에 요청(COLLAB R-023)</td></tr>
+      <tr><td>4</td><td>재확인된 가이던스를 신뢰도에서 어떻게 셀지 (지금은 발표마다 따로 판정·집계되어 CRM 20건 중 2건, LLY 3건 중 1건, PG 4건 중 1건이 같은 가이던스의 반복)</td><td>행은 지우지 않는다(유지·상향·하향 이력의 원천, C-2). 신뢰도·적중률은 같은 지표·기준·기간을 1건으로 세고, 그 기간 실적 발표 직전의 마지막 가이던스로 판정한다. C와 합의 필요</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="history">
+  <span class="sec-no">15</span>
+  <h2>변경 이력</h2>
+  <div class="tablebox"><table>
+    <thead><tr><th>버전</th><th>날짜</th><th>변경</th></tr></thead>
+    <tbody>
+      <tr><td>v1.1</td><td>2026-12-11</td><td>"겹쳐 저장된 가이던스"를 바로잡음: 문서 간 중복이 아니라 다음 실적 발표에서의 재확인(유지) 기록. 화면은 발표 이력으로 묶고, 신뢰도 집계 방식은 결정 4로. 결정 1~3 확정 반영(14장)</td></tr>
+      <tr><td>v1.0</td><td>2026-12-11</td><td>최초 작성. 출력 데이터 9종의 필드·값·범위·제공 방식·예시, 리스크 상태와 판정 대기 사유 규칙, 화면 표기, UI용 API 경로 제안</td></tr>
+    </tbody></table></div>
+</section>
+
+<footer>건수와 예시는 2026년 12월 11일 공용 DB(Supabase)와 배포 API 기준이다. 판정·리스크 규칙은 C 엔진 v1(<span class="mono">app/engine/judge.py</span>, <span class="mono">score.py</span>), API 형식은 docs/COLLAB.md 3.3을 따른다.</footer>
+</main>
+</div>
+<script>
+{
+  const links=[...document.querySelectorAll("#toc a")];
+  const targets=links.map(a=>document.getElementById(a.getAttribute("href").slice(1)));
+  let current=-1, ticking=false;
+  const spy=()=>{
+    ticking=false;
+    const line=window.innerHeight*0.25; let idx=0;
+    targets.forEach((t,i)=>{ if(t && t.getBoundingClientRect().top<=line) idx=i; });
+    if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-4) idx=targets.length-1;
+    if(idx===current) return;
+    current=idx;
+    links.forEach((a,i)=>{ const on=i===idx; a.classList.toggle("on",on); on?a.setAttribute("aria-current","true"):a.removeAttribute("aria-current"); });
+    const sub=links[idx].closest(".sub");
+    if(sub){ const parent=sub.parentElement.querySelector("a"); if(parent) parent.classList.add("on"); }
+    if(window.matchMedia("(max-width:860px)").matches){ const box=document.getElementById("toc"); box.scrollLeft=links[idx].offsetLeft-box.offsetLeft-12; }
+  };
+  const onScroll=()=>{ if(!ticking){ ticking=true; requestAnimationFrame(spy); } };
+  window.addEventListener("scroll",onScroll,{passive:true});
+  window.addEventListener("resize",onScroll);
+  spy();
+}
+</script>
+</body>
+</html>
