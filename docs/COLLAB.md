@@ -216,6 +216,18 @@ GET  /status → { "status": "ok", "as_of", "last_collected_at" }
 - 다시 시작할 곳(12-11): 금요일 예약 수집 확인 → `collect.yml`에 엔진 단계 연결 → HD 가이던스 보완(판정 0건) → R-013 → 005 병합 여부(용량, R-021) → 팀 결정 시 미조사 분류·제한 기업 실적·S&P 500 엔진 확대
 - 데모 후: R-017 비밀번호 교체, R-023 수집기 수정, R-019 ③(sha 차이 원인), DART 키 재발급, `fix/sec-diagnostic` 브랜치 삭제
 
+### D파트 (Graham, 구현 Claude) · 12-12 새벽
+
+- PR #28(`feat/api`: API 경로 5개, 3.4)과 PR #29(`feat/web`: 화면 5개, 화면설계서 v1.0)가 열려 있다. 둘 다 실제 Supabase 데이터와 실제 `/ask` 응답으로는 확인하지 못했다
+- **다시 시작할 곳**
+  1. `feat/api`를 받아 `python backend/scripts/check_api.py` 실행. 주요 종목의 리스크·가이던스 묶음·판정 분포가 출력 데이터 명세 06장 표와 맞는지, "확인 필요" 목록에 무엇이 나오는지 본다
+  2. `cd backend && uvicorn app.api.main:app --reload` → `/docs`에서 `/companies/NVDA`, `/companies/HD`, `/portfolio` 호출
+  3. #28 병합 → Render 자동 재배포 → 배포 주소의 `/status` 확인
+  4. `cd web && cp .env.example .env.local && npm install && npm run dev`로 화면 확인 (`web/README.md`)
+  5. #29 병합 → Vercel(Root Directory `web`, `VITE_API_URL`) → 화면 주소를 Render `CORS_ORIGINS`에 등록
+  6. 화면에서 주요 8종목, HD(판정 대기), AAPL(제한 서비스), 목록에 없는 티커 확인 → 리허설
+- 남은 결정: 인사이트·대응 문구(화면설계서 09장) 팀 검토, 포트폴리오 가중 점수(`portfolio_score`)를 쓸지(3.4), 주가 반응 그래프
+
 ### B파트 (Graham) · 12-10 저녁
 
 **환경**
