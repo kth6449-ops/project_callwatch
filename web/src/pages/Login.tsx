@@ -15,9 +15,11 @@ export default function Login({ user, onLogin }: { user: string | null; onLogin:
     <section className="intro" aria-label="서비스 소개">
       <div className="brand">CallWatch</div>
       <h1><span className="says">“올해는 두 자릿수 성장을 자신합니다.”</span>그 약속, 지켜졌는지 확인해 보셨나요?</h1>
-      <p className="lead">실적 발표 때마다 경영진은 다음 분기와 올해의 목표를 내놓고, 주가는 그 말에 먼저 움직입니다.
-        하지만 석 달 뒤 그 숫자가 정말 지켜졌는지까지 챙기기는 쉽지 않습니다.
-        약속은 지난 공시에, 결과는 새 공시에 따로 있고, 챙겨야 할 종목은 한둘이 아니니까요.</p>
+      <p className="lead">
+        <span>실적 발표 때마다 경영진은 다음 분기와 올해의 목표를 내놓고, 주가는 그 말에 먼저 움직입니다.</span>
+        <span>하지만 석 달 뒤 그 숫자가 정말 지켜졌는지까지 챙기기는 쉽지 않습니다.</span>
+        <span>약속은 지난 공시에, 결과는 새 공시에 따로 있고, 챙겨야 할 종목은 한둘이 아니니까요.</span>
+      </p>
       <p className="turn">그래서 CallWatch가 대신 맞대어 봅니다.</p>
       <ul className="flow">
         <li><b>약속을 기록합니다</b><span>SEC 공시에서 경영진의 가이던스를 숫자로 뽑아 둡니다.</span></li>
