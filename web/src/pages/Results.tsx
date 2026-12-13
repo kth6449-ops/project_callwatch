@@ -3,7 +3,8 @@ import { api, type CompanyReport, type Guidance as G } from "../api";
 import { AskBox } from "../components/AskBox";
 import { InsightCard, Pill } from "../components/Bits";
 import type { EvidenceTarget } from "../components/Evidence";
-import { BASIS, DISTANCE, STYLE, VERDICT, companyInsights, fmt, guidanceText, isGood, pct1, surpriseText } from "../format";
+import { BASIS, DISTANCE, STYLE, VERDICT, fmt, guidanceText, isGood, pct1, surpriseText } from "../format";
+import { companyInsights } from "../insights";
 import { useAsync } from "../hooks";
 
 const ORDER: Record<string, number> = { above: 0, within: 0, below: 0, pending: 1, reference: 2 };
@@ -53,7 +54,7 @@ export default function Results({ report, onEvidence }: { report: CompanyReport;
   const [selId, setSelId] = useState<number | null>(null);
   const sel = list.find((g) => g.guidance_id === selId) ?? list[0] ?? null;
   const progress = guidance.filter((g) => g.verdict.progress_pct != null);
-  const insights = companyInsights(risk, guidance);
+  const insights = companyInsights(report);
   const openEvidence = (g: G) => {
     const id = g.verdict.evidence_chunk_ids[0] ?? g.source_chunk_id;
     if (id != null) onEvidence({ chunkId: id });
@@ -77,7 +78,7 @@ export default function Results({ report, onEvidence }: { report: CompanyReport;
     </div>
     <div className="cols" style={{ gridTemplateColumns: "7fr 5fr" }}>
       <div className="pane"><h2>가이던스 대비 실적</h2>
-        {list.length === 0 ? <div className="muted">적재된 가이던스가 없습니다.</div> : <div className="tbox"><table>
+        {list.length === 0 ? <div className="muted">적재된 가이던스가 없습니다.</div> : <div className="scrollbox" tabIndex={0} role="region" aria-label="가이던스 대비 실적 (스크롤)"><table>
           <thead><tr><th>지표 · 기간</th><th className="num">가이던스</th><th className="num">실적</th><th className="num">차이</th><th>판정</th></tr></thead>
           <tbody>{list.map((g) =>
             <tr key={g.guidance_id} className={`click ${sel?.guidance_id === g.guidance_id ? "sel" : ""}`} onClick={() => setSelId(g.guidance_id)}>
@@ -100,7 +101,7 @@ export default function Results({ report, onEvidence }: { report: CompanyReport;
         </>}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
-        {insights.length > 0 && <div className="pane"><h2>인사이트</h2>{insights.map((i, k) => <InsightCard key={k} i={i} />)}</div>}
+        
         {progress.length > 0 && <div className="pane"><h2>연간 가이던스 진행률</h2>{progress.map((g) =>
           <div key={g.guidance_id}><div className="row"><span>{g.period_label} {g.metric_label}</span>
             <b className="sp">{g.verdict.progress_pct!.toFixed(1)}%</b></div>
@@ -114,5 +115,7 @@ export default function Results({ report, onEvidence }: { report: CompanyReport;
             "다음 분기 매출 가이던스는 얼마인가요?", "경영진은 무엇을 강조했나요?"]} /></div>
       </div>
     </div>
+    {insights.length > 0 && <div className="pane"><h2>평가와 인사이트 <span className="small muted">판정·점수 데이터에서 계산</span></h2>
+      <div className="insgrid">{insights.map((i, k) => <InsightCard key={k} i={i} />)}</div></div>}
   </>;
 }

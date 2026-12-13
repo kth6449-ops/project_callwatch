@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import type { CompanyReport, Guidance as G } from "../api";
-import { Pill } from "../components/Bits";
+import { InsightCard, Pill } from "../components/Bits";
+import { guidanceSummary } from "../insights";
 import type { EvidenceTarget } from "../components/Evidence";
 import { BASIS, CHANGE, SERVICE, VERDICT, guidanceText, rangeText } from "../format";
 import { go } from "../hooks";
@@ -20,13 +21,15 @@ export default function Guidance({ report, onEvidence }: { report: CompanyReport
   const sel = list.find((g) => g.guidance_id === selId) ?? list[0] ?? null;
   const evidence = (g: G) => g.source_chunk_id != null && onEvidence({ chunkId: g.source_chunk_id });
 
-  return <div className="pane">
+  const summary = guidanceSummary(report);
+
+  return <><div className="pane">
     <div className="row"><h2>{c.ticker} · {c.name}</h2><Pill v={SERVICE[c.service_status]} />
       <span className="small muted">{c.exchange}</span>
       <div className="chips sp" role="group" aria-label="기간">{([["all", "전체"], ["q", "분기"], ["fy", "연간"]] as const).map(([k, label]) =>
         <button key={k} className={filter === k ? "on" : ""} aria-pressed={filter === k}
           onClick={() => { setFilter(k); setOpenHist(null); }}>{label}</button>)}</div></div>
-    <div className="tbox"><table>
+    <div className="scrollbox" tabIndex={0} role="region" aria-label="가이던스 목록 (스크롤)"><table>
       <thead><tr><th>지표</th><th>기간</th><th className="num">목표치</th><th>발표일</th><th>발표 이력</th><th>판정</th><th>근거</th></tr></thead>
       <tbody>
         {list.length === 0 && <tr><td colSpan={7} className="muted">
@@ -66,6 +69,10 @@ export default function Guidance({ report, onEvidence }: { report: CompanyReport
       <div className="quote">{sel.quote} <span className="small muted">— {sel.announced_at} 발표
         {sel.source_chunk_id != null && <> · <button className="link" onClick={() => evidence(sel)}>근거 원문 열기</button></>}</span></div>
     </>}
-    <div className="row"><button className="btn sp" onClick={() => go(`#/results/${c.ticker}`)}>실적과 비교하기 →</button></div>
-  </div>;
+    <div className="row"><span className="small muted">{list.length}건 · 표 안에서 스크롤</span>
+      <button className="btn sp" onClick={() => go(`#/results/${c.ticker}`)}>실적과 비교하기 →</button></div>
+  </div>
+  {summary.length > 0 && <div className="pane"><h2>가이던스 평가</h2>
+    <div className="insgrid">{summary.map((i, k) => <InsightCard key={k} i={i} />)}</div></div>}
+  </>;
 }

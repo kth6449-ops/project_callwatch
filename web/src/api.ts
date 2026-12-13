@@ -71,11 +71,30 @@ async function call<T>(path: string, init?: RequestInit, timeoutMs = 90_000): Pr
 const post = (body: unknown): RequestInit =>
   ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
+const companyCache = new Map<string, Promise<CompanyReport>>();
+
+/** 발표용 고정 사용자. 포트폴리오는 사용자마다 서버(DB)에 따로 저장된다. */
+export const USERS = [{ id: "user1", name: "유저 1" }, { id: "user2", name: "유저 2" }, { id: "user3", name: "유저 3" }] as const;
+export const userName = (id: string | null) => USERS.find((u) => u.id === id)?.name ?? "";
+
 export const api = {
   status: () => call<Status>("/status"),
   tickers: (q: string) => call<{ q: string; results: TickerInfo[] }>(`/tickers?q=${encodeURIComponent(q)}&limit=10`),
   portfolio: (tickers: string[]) => call<Portfolio>("/portfolio", post({ tickers })),
-  company: (ticker: string) => call<CompanyReport>(`/companies/${encodeURIComponent(ticker)}`),
+  /** 종목 리포트. 같은 종목을 여러 화면이 쓰므로 한 번 받은 결과를 세션 동안 재사용한다. 실패한 요청은 버린다. */
+  company: (ticker: string) => {
+    const key = ticker.toUpperCase();
+    let hit = companyCache.get(key);
+    if (!hit) {
+      hit = call<CompanyReport>(`/companies/${encodeURIComponent(key)}`);
+      companyCache.set(key, hit);
+      hit.catch(() => companyCache.delete(key));
+    }
+    return hit;
+  },
+  userPortfolio: (userId: string) => call<Portfolio>(`/users/${encodeURIComponent(userId)}/portfolio`),
+  saveUserPortfolio: (userId: string, tickers: string[]) =>
+    call<Portfolio>(`/users/${encodeURIComponent(userId)}/portfolio`, { ...post({ tickers }), method: "PUT" }),
   actuals: (ticker: string, metric: string) =>
     call<ActualSeries>(`/companies/${encodeURIComponent(ticker)}/actuals?metric=${encodeURIComponent(metric)}&n=8`),
   evidence: (chunkId: number) => call<Evidence>(`/evidence/${chunkId}`),
