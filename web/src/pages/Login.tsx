@@ -13,17 +13,21 @@ export default function Login({ user, onLogin }: { user: string | null; onLogin:
   const st = useAsync("status", api.status);
   return <div className="login-wrap" style={{ ["--login-bg" as string]: `url("${BG}")` }}>
     <section className="intro" aria-label="서비스 소개">
-      <div className="eyebrow">미국 상장사 가이던스 추적과 리스크 관리</div>
-      <h1>경영진이 제시한 목표, 실적으로 지켜졌습니까?</h1>
-      <div className="intro-grid">
-        <div><h2>배경</h2><p>미국 상장사는 실적을 발표할 때 다음 분기와 연간 목표(가이던스)를 함께 공시합니다. 주가는 이 목표에 먼저 반응하지만, 목표가 지켜졌는지는 몇 달 뒤 실적이 나와야 알 수 있습니다.</p></div>
-        <div><h2>시장의 문제</h2><p>가이던스와 실제 실적은 서로 다른 공시에 흩어져 있어 투자자가 직접 맞춰 보기 어렵습니다. 어느 기업이 목표를 자주 놓치는지, 기간 중에 목표를 낮췄는지 한눈에 볼 방법이 없습니다.</p></div>
-        <div><h2>서비스 목적</h2><p>SEC 공시에서 가이던스를 뽑아 이후 실적과 대조하고 이행 여부를 판정합니다. 보유 종목마다 신뢰도와 리스크 등급, 다음에 확인할 시점과 기준선을 보여 줍니다.</p></div>
-      </div>
+      <div className="brand">CallWatch</div>
+      <h1><span className="says">“올해는 두 자릿수 성장을 자신합니다.”</span>그 약속, 지켜졌는지 확인해 보셨나요?</h1>
+      <p className="lead">실적 발표 때마다 경영진은 다음 분기와 올해의 목표를 내놓고, 주가는 그 말에 먼저 움직입니다.
+        하지만 석 달 뒤 그 숫자가 정말 지켜졌는지까지 챙기기는 쉽지 않습니다.
+        약속은 지난 공시에, 결과는 새 공시에 따로 있고, 챙겨야 할 종목은 한둘이 아니니까요.</p>
+      <p className="turn">그래서 CallWatch가 대신 맞대어 봅니다.</p>
+      <ol className="flow">
+        <li><b>약속을 기록합니다</b><span>SEC 공시에서 경영진의 가이던스를 숫자로 뽑아 둡니다.</span></li>
+        <li><b>실적으로 확인합니다</b><span>결과가 나오면 지켰는지, 얼마나 벗어났는지 판정합니다.</span></li>
+        <li><b>먼저 볼 종목을 알려 드립니다</b><span>내 포트폴리오에서 약속을 자주 놓치는 기업과 다음 확인 시점을 짚어 드립니다.</span></li>
+      </ol>
     </section>
     <form className="pane login" onSubmit={(e) => { e.preventDefault(); onLogin(id); }}>
-      <div style={{ fontSize: 24, fontWeight: 700 }}>CallWatch</div>
-      <div className="muted">기업의 가이던스를 추적하고 검증합니다.</div>
+      <div style={{ fontSize: 19, fontWeight: 700 }}>내 보유 종목은 약속을 지키고 있을까요?</div>
+      <div className="muted">사용자를 고르고 포트폴리오를 담아 확인해 보세요.</div>
       <label className="small muted" htmlFor="user" style={{ textAlign: "left" }}>사용자 선택</label>
       <select id="user" value={id} onChange={(e) => setId(e.target.value)} autoFocus>
         {USERS.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
@@ -36,6 +40,7 @@ export default function Login({ user, onLogin }: { user: string | null; onLogin:
       </div>
       <div className="small muted">발표용 화면입니다. 비밀번호 없이 사용자를 고르며, 포트폴리오는 사용자마다 따로 저장됩니다.</div>
     </form>
+    <div className="credit">이행 판정과 리스크 등급은 주요 8개 종목, 공시 질의응답은 400여 개 종목을 지원합니다. SEC 공시에 기반한 정보이며 투자 권유가 아닙니다.</div>
     {!import.meta.env.VITE_LOGIN_BG && <div className="credit">배경 사진: 뉴욕증권거래소 ·{" "}
       <a href={BG_PAGE} target="_blank" rel="noreferrer">Wikimedia Commons</a></div>}
   </div>;
