@@ -42,7 +42,7 @@ export default function Report({ pf }: { pf: Portfolio }) {
   const kp = (label: string, arr: string[]) => <div><span>{label}</span><b>{arr.length} <span>{arr.join(" · ")}</span></b></div>;
 
   return <main>
-    <div className="row"><h1>포트폴리오 리스크 분석 보고서</h1>
+    <div className="row pagehead"><h1>포트폴리오 리스크 분석 보고서</h1>
       <span className="small muted">{pf.as_of && `기준일 ${pf.as_of} · `}보유 {pf.holdings.length}종목</span>
       <button className="btn ghost sm sp noprint" onClick={() => window.print()}>인쇄 · PDF 저장</button></div>
     <div className="kp">{kp("리스크 높음", by.high)}{kp("리스크 보통", by.medium)}{kp("리스크 낮음", by.low)}{kp("등급 없음 (대기·서비스 외)", by.none)}</div>

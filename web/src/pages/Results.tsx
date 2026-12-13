@@ -62,7 +62,7 @@ export default function Results({ report, onEvidence }: { report: CompanyReport;
   const hasEvidence = (g: G) => g.verdict.evidence_chunk_ids.length > 0 || g.source_chunk_id != null;
 
   return <>
-    <div className="row"><h1>{c.ticker} · {c.name}</h1>
+    <div className="row pagehead"><h1>{c.ticker} · {c.name}</h1>
       {risk.as_of && <span className="small muted sp">판정 기준일 {risk.as_of} · 규칙 v1</span>}</div>
     <div className="kp">
       {risk.risk_status === "graded" ? <>

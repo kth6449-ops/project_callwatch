@@ -12,7 +12,8 @@ from datetime import date
 from fastapi import APIRouter, HTTPException, Query
 
 from app.api.schemas import (ActualSeries, CompanyReport, PortfolioRequest, PortfolioResponse, ServiceStatus,
-                             TickerSearchResponse, UserInfo, UserPortfolioRequest)
+                             TickerBrowseResponse, TickerSearchResponse, UserInfo,
+                             UserPortfolioRequest)
 from app.core.db import connect
 
 router = APIRouter(tags=["종목·포트폴리오"])
@@ -56,6 +57,20 @@ def search_tickers(cur, q: str, limit: int = 10) -> list[dict]:
             limit %(n)s""",
         {"q": q, "p": like + "%", "w": "% " + like + "%", "n": limit})
     return _rows(cur)
+
+
+def browse_tickers(cur, start: str = "", after: str = "", limit: int = 100) -> tuple[list[dict], str | None]:
+    """전 종목을 티커 알파벳 순으로 한 쪽씩. start는 그 글자(들)부터, after는 그 티커 다음부터(다음 쪽).
+    돌려주는 next는 다음 쪽의 after 값이고, 마지막 쪽이면 None이다."""
+    cur.execute(
+        f"""select {TICKER_COLS} from v_ticker_search
+            where upper(ticker) >= upper(%(start)s) and (%(after)s = '' or upper(ticker) > upper(%(after)s))
+            order by upper(ticker), ticker limit %(n)s""",
+        {"start": start.strip(), "after": after.strip(), "n": limit + 1})
+    rows = _rows(cur)
+    more = len(rows) > limit
+    rows = rows[:limit]
+    return rows, (rows[-1]["ticker"] if more and rows else None)
 
 
 def get_ticker(cur, ticker: str) -> dict | None:
@@ -205,6 +220,16 @@ def tickers_route(q: str = Query(min_length=2, max_length=40, description="티�
                   limit: int = Query(10, ge=1, le=30)):
     with connect() as conn, conn.cursor() as cur:
         return {"q": q, "results": search_tickers(cur, q, limit)}
+
+
+@router.get("/tickers/all", response_model=TickerBrowseResponse,
+            summary="전 종목을 알파벳 순으로 넘겨 보기 (검색어 없이 찾을 때)")
+def tickers_all_route(start: str = Query("", max_length=12, description="이 글자(들)부터. 예: M"),
+                      after: str = Query("", max_length=12, description="이 티커 다음부터 (응답의 next)"),
+                      limit: int = Query(100, ge=1, le=200)):
+    with connect() as conn, conn.cursor() as cur:
+        rows, nxt = browse_tickers(cur, start, after, limit)
+        return {"results": rows, "next": nxt}
 
 
 @router.get("/companies/{ticker}", response_model=CompanyReport,

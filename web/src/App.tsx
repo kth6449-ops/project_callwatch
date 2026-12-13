@@ -12,6 +12,15 @@ import Results from "./pages/Results";
 
 const K_USER = "callwatch-user-id";
 
+// 화면마다 다른 월스트리트 사진 (Wikimedia Commons). 사진이 뜨지 않으면 그라데이션만 보인다.
+const commons = (file: string) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=1920`;
+const PAGE_BG: Record<string, string> = {
+  portfolio: commons("Photos NewYork1 032.jpg"),                                      // 월스트리트 거리
+  guidance: commons("NYC NYSE.jpg"),                                                  // 뉴욕증권거래소 정면
+  results: commons("Federal Hall NYC1.jpg"),                                          // 월스트리트의 페더럴 홀
+  report: commons("Bank of New York Building (One Wall Street) (7237042502).jpg"),    // 원 월스트리트
+};
+
 /** 고른 사용자의 포트폴리오를 서버에서 읽고 저장한다. 사용자가 바뀌면 그 사용자의 것으로 바뀐다. */
 function useUserPortfolio(userId: string | null): Async<PortfolioData> & { saving: boolean; save: (tickers: string[]) => void } {
   const [state, setState] = useState<{ data: PortfolioData | null; error: string | null; loading: boolean }>(
@@ -68,6 +77,7 @@ export default function App() {
   const waiting = needsPortfolio && !ready;
 
   return <>
+    <div className="pagebg" key={page} style={{ ["--page-bg" as string]: `url("${PAGE_BG[page] ?? ""}")` }} aria-hidden="true" />
     <Nav step={step} user={userName(user)} first={first} enabled={tickers.length > 0}
       onLogout={() => { setUser(null); store.set(K_USER, null); go("#/"); }} />
     {page === "portfolio" && <Portfolio user={userName(user)} tickers={tickers} pf={pf} saving={pf.saving} first={first}

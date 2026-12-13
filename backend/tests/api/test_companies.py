@@ -321,3 +321,17 @@ def test_user_portfolio_rejects_unknown_user_and_bad_input(client):
     assert client.put("/users/user1/portfolio", json={"tickers": ["ZZTN; drop table"]}).status_code == 422
     assert client.put("/users/user1/portfolio", json={"tickers": ["A"] * 21}).status_code == 422
     assert client.get("/users/user1/portfolio").json()["holdings"] == []        # 거절된 요청은 아무것도 저장하지 않는다
+
+
+@needs_db
+def test_browse_all_tickers_alphabetically_in_pages(client):
+    first = client.get("/tickers/all?start=zzt&limit=2").json()
+    assert [r["ticker"] for r in first["results"]] == ["ZZTC", "ZZTH"] and first["next"] == "ZZTH"
+    second = client.get(f"/tickers/all?start=zzt&after={first['next']}&limit=2").json()
+    assert [r["ticker"] for r in second["results"]] == ["ZZTL", "ZZTN"] and second["next"] == "ZZTN"
+    last = client.get("/tickers/all?start=zzt&after=ZZTN&limit=2").json()
+    assert [r["ticker"] for r in last["results"]] == ["ZZTS"] and last["next"] is None
+    everything = client.get("/tickers/all?limit=200").json()["results"]
+    tickers = [r["ticker"].upper() for r in everything]
+    assert tickers == sorted(tickers) and "service_status" in everything[0]
+    assert client.get("/tickers/all?limit=500").status_code == 422
