@@ -147,6 +147,15 @@ class PortfolioRequest(BaseModel):
     tickers: list[str] = Field(min_length=1, max_length=20, examples=[["NVDA", "META", "HD", "AAPL"]])
 
 
+class UserInfo(BaseModel):
+    id: str = Field(description="user1 / user2 / user3")
+    name: str
+
+
+class UserPortfolioRequest(BaseModel):
+    tickers: list[str] = Field(max_length=20, examples=[["NVDA", "META", "HD"]])
+
+
 class Holding(BaseModel):
     ticker: str
     found: bool = Field(description="false면 종목 목록에 없는 티커")

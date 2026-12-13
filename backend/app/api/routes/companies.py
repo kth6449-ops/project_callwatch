@@ -1,17 +1,18 @@
 """종목 검색·종목 리포트·포트폴리오·실적 추이 API (D, 12-12). 화면설계서 BSL-CW-UI-001 10장.
 
-DB를 읽기만 한다. 판정·점수는 C 엔진이 저장한 verdict(is_current)와 score(as_of 최신)를 그대로 쓴다.
+DB는 사용자 포트폴리오(portfolio_holding)에만 쓰고 나머지는 읽기만 한다. 판정·점수는 C 엔진이 저장한 verdict(is_current)와 score(as_of 최신)를 그대로 쓴다.
 같은 가이던스를 다음 실적 발표에서 다시 밝힌 행(유지·상향·하향)은 지표·기준·부문·기간으로 묶어
 한 가이던스의 발표 이력으로 돌려준다 (출력 데이터 명세 04장).
 """
 from __future__ import annotations
 
+import re
 from datetime import date
 
 from fastapi import APIRouter, HTTPException, Query
 
 from app.api.schemas import (ActualSeries, CompanyReport, PortfolioRequest, PortfolioResponse, ServiceStatus,
-                             TickerSearchResponse)
+                             TickerSearchResponse, UserInfo, UserPortfolioRequest)
 from app.core.db import connect
 
 router = APIRouter(tags=["종목·포트폴리오"])
@@ -219,23 +220,23 @@ def company_route(ticker: str):
         return {"company": company, "risk": risk_block(company, score, lambda: groups), "guidance": groups}
 
 
-@router.post("/portfolio", response_model=PortfolioResponse,
-             summary="포트폴리오: 종목마다 서비스 상태와 리스크 상태·등급·사유, 등급별 종목 수")
-def portfolio_route(req: PortfolioRequest):
-    wanted = list(dict.fromkeys(t.strip().upper() for t in req.tickers if t.strip()))
-    with connect() as conn, conn.cursor() as cur:
+def build_portfolio(cur, tickers: list[str]) -> dict:
+    """종목 목록 → 종목마다 서비스 상태와 리스크 상태·등급·사유, 등급별 종목 수. 순서는 입력 순서."""
+    wanted = list(dict.fromkeys(t.strip().upper() for t in tickers if t.strip()))
+    found: dict[str, dict] = {}
+    if wanted:
         cur.execute(f"select {TICKER_COLS} from v_ticker_search where ticker = any(%s)", (wanted,))
         found = {r["ticker"]: r for r in _rows(cur)}
-        scores = latest_scores(cur, [c["cik"] for c in found.values() if c["is_featured"]])
-        holdings = []
-        for t in wanted:
-            c = found.get(t)
-            if c is None:
-                holdings.append({"ticker": t, "found": False, "risk": {
-                    "risk_status": "not_covered", "risk_reason": "미국 상장 종목 목록에 없는 종목입니다(ETF 등)."}})
-                continue
-            risk = risk_block(c, scores.get(c["cik"]), lambda c=c: load_guidance(cur, c["cik"]))
-            holdings.append({"ticker": t, "found": True, "company": c, "risk": risk})
+    scores = latest_scores(cur, [c["cik"] for c in found.values() if c["is_featured"]])
+    holdings = []
+    for t in wanted:
+        c = found.get(t)
+        if c is None:
+            holdings.append({"ticker": t, "found": False, "risk": {
+                "risk_status": "not_covered", "risk_reason": "미국 상장 종목 목록에 없는 종목입니다(ETF 등)."}})
+            continue
+        risk = risk_block(c, scores.get(c["cik"]), lambda c=c: load_guidance(cur, c["cik"]))
+        holdings.append({"ticker": t, "found": True, "company": c, "risk": risk})
     summary = {"high": 0, "medium": 0, "low": 0, "pending": 0, "not_covered": 0}
     for h in holdings:
         r = h["risk"]
@@ -243,6 +244,71 @@ def portfolio_route(req: PortfolioRequest):
         summary[key if key in summary else "not_covered"] += 1
     as_of = max((h["risk"]["as_of"] for h in holdings if h["risk"].get("as_of")), default=None)
     return {"as_of": as_of, "holdings": holdings, "summary": summary}
+
+
+@router.post("/portfolio", response_model=PortfolioResponse,
+             summary="포트폴리오: 종목마다 서비스 상태와 리스크 상태·등급·사유, 등급별 종목 수")
+def portfolio_route(req: PortfolioRequest):
+    with connect() as conn, conn.cursor() as cur:
+        return build_portfolio(cur, req.tickers)
+
+
+# ------------------------------------------------------------------ 사용자별 포트폴리오 (발표용 고정 사용자 3명)
+USERS = {"user1": "유저 1", "user2": "유저 2", "user3": "유저 3"}
+MAX_HOLDINGS = 20
+_TICKER_RE = re.compile(r"^[A-Z0-9][A-Z0-9.\-]{0,11}$")
+
+
+def _owner(user_id: str) -> str:
+    if user_id not in USERS:
+        raise HTTPException(404, f"{user_id}: 없는 사용자입니다 (user1, user2, user3)")
+    return f"demo:{user_id}"          # portfolio_holding.owner. 다른 용도의 owner와 섞이지 않게 접두어를 둔다
+
+
+def stored_tickers(cur, owner: str) -> list[str]:
+    cur.execute("select ticker from portfolio_holding where owner = %s order by updated_at, ticker", (owner,))
+    return [r[0] for r in cur.fetchall()]
+
+
+def replace_tickers(cur, owner: str, tickers: list[str]) -> list[str]:
+    """그 사용자의 보유 종목을 주어진 목록으로 바꾼다. 종목 목록(v_ticker_search)에 있는 티커만 저장한다."""
+    wanted = list(dict.fromkeys(t.strip().upper() for t in tickers if t.strip()))
+    bad = [t for t in wanted if not _TICKER_RE.match(t)]
+    if bad:
+        raise HTTPException(422, f"티커 형식이 아닙니다: {', '.join(bad[:3])}")
+    known: set[str] = set()
+    if wanted:
+        cur.execute("select ticker from v_ticker_search where ticker = any(%s)", (wanted,))
+        known = {r[0] for r in cur.fetchall()}
+    keep = [t for t in wanted if t in known]
+    cur.execute("delete from portfolio_holding where owner = %s", (owner,))
+    for i, t in enumerate(keep):       # updated_at에 순서를 담아 담은 순서대로 돌려준다
+        cur.execute("insert into portfolio_holding (owner, ticker, updated_at) "
+                    "values (%s, %s, now() + %s * interval '1 millisecond')", (owner, t, i))
+    return keep
+
+
+@router.get("/users", response_model=list[UserInfo], summary="발표용 고정 사용자 3명")
+def users_route():
+    return [{"id": k, "name": v} for k, v in USERS.items()]
+
+
+@router.get("/users/{user_id}/portfolio", response_model=PortfolioResponse,
+            summary="사용자의 저장된 포트폴리오 (사용자마다 따로 저장)")
+def user_portfolio_route(user_id: str):
+    owner = _owner(user_id)
+    with connect() as conn, conn.cursor() as cur:
+        return build_portfolio(cur, stored_tickers(cur, owner))
+
+
+@router.put("/users/{user_id}/portfolio", response_model=PortfolioResponse,
+            summary="사용자의 포트폴리오를 주어진 종목 목록으로 저장 (0~20개)")
+def save_user_portfolio_route(user_id: str, req: UserPortfolioRequest):
+    owner = _owner(user_id)
+    with connect(autocommit=False) as conn, conn.cursor() as cur:     # 지우고 넣는 동안 실패하면 되돌린다
+        keep = replace_tickers(cur, owner, req.tickers)
+        conn.commit()
+        return build_portfolio(cur, keep)
 
 
 @router.get("/companies/{ticker}/actuals", response_model=ActualSeries,

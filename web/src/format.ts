@@ -77,76 +77,7 @@ export function isGood(g: Guidance): boolean | null {
   return (st === "above") === (g.direction > 0);
 }
 
-export interface Insight { tone: Tone; title: string; body?: string; action?: string }
-
-/** S-04 인사이트: 판정·점수 값에 문장 틀을 적용한다. 새 판단을 더하지 않는다. */
-export function companyInsights(risk: Risk, guidance: Guidance[]): Insight[] {
-  const out: Insight[] = [];
-  if (risk.risk_status === "pending") {
-    out.push({ tone: "hold", title: "판정 대기", body: (risk.risk_reason ?? "").replace(/^판정 대기 — /, "") });
-  } else if (risk.risk_status === "graded" && risk.n_judged) {
-    const style = risk.style ? STYLE[risk.style] ?? risk.style : null;
-    const tail = risk.style === "conservative" ? " 가이던스를 낮게 잡고 웃도는 경향이 있습니다."
-      : risk.style === "aggressive" ? " 가이던스를 실적보다 높게 제시하는 경향이 있습니다." : "";
-    out.push({
-      tone: risk.risk_grade === "low" ? "ok" : risk.risk_grade === "high" ? "bad" : "warn",
-      title: `최근 판정 ${risk.n_judged}건 중 ${hitCount(risk)}건을 지켰습니다 (적중률 ${pct1(risk.hit_rate)}).`,
-      body: style ? `가이던스 성향은 "${style}"입니다.${tail}` : "판정이 3건 미만이라 성향은 아직 판단하지 않습니다.",
-    });
-  }
-  const judged = guidance.filter((g) => g.verdict.status === "above" || g.verdict.status === "below")
-    .sort((a, b) => (b.period_end ?? "").localeCompare(a.period_end ?? ""));
-  for (const g of judged.slice(0, 2)) {
-    const up = g.verdict.status === "above";
-    const good = isGood(g);
-    const amount = `${Math.abs(g.verdict.surprise_pct ?? 0).toFixed(2)}${g.value_type === "growth" ? "%p" : "%"}`;
-    const title = g.direction <= 0
-      ? `${g.period_label} ${g.metric_label}: 가이던스보다 ${amount} ${up ? "많이" : "적게"} 지출했습니다.`
-      : `${g.period_label} ${g.metric_label}: 가이던스 가운데 값을 ${amount} ${up ? "웃돌았습니다" : "밑돌았습니다"}.`;
-    out.push({ tone: good == null ? "hold" : good ? "ok" : "bad", title });
-  }
-  const prog = guidance.find((g) => g.verdict.status === "pending" && g.verdict.progress_pct != null);
-  if (prog) {
-    out.push({ tone: "hold", title: `${prog.period_label} ${prog.metric_label} 누적 달성률은 ${prog.verdict.progress_pct!.toFixed(1)}%입니다.`,
-      body: "기간이 끝난 뒤 판정됩니다." });
-  } else {
-    const pend = guidance.find((g) => g.verdict.status === "pending");
-    if (pend) out.push({ tone: "hold", title: `${pend.period_label} ${pend.metric_label} 가이던스는 실적 발표 대기 중입니다.` });
-  }
-  return out.slice(0, 4);
-}
-
-/** S-05 종목별 인사이트와 대응 방안. 대응은 "무엇을 언제 확인할지"로 한정한다 (투자 의견 아님). */
-export function reportInsight(ticker: string, risk: Risk): Insight {
-  if (risk.risk_status === "not_covered") {
-    return { tone: "hold", title: `${ticker} · 서비스 외 — ${risk.risk_reason ?? "제공되는 데이터가 없습니다."}`,
-      action: "이 서비스로는 가이던스 이행을 추적할 수 없습니다." };
-  }
-  if (risk.risk_status === "pending") {
-    return { tone: "hold", title: `${ticker} · 판정 대기 — 판정 가능한 가이던스가 아직 없습니다.`,
-      body: (risk.risk_reason ?? "").replace(/^판정 대기 — 판정 가능한 가이던스가 아직 없습니다\.\s*/, ""),
-      action: "등급이 없다는 것은 위험이 없다는 뜻이 아닙니다. 해당 기간의 실적 발표 뒤에 다시 확인하세요." };
-  }
-  const [gradeKo] = GRADE[risk.risk_grade ?? ""] ?? ["—"];
-  const head = `${ticker} · ${gradeKo} (${risk.risk_likelihood} × ${risk.risk_impact})`;
-  const n = risk.n_judged ?? 0, hit = pct1(risk.hit_rate), cred = risk.credibility;
-  const style = risk.style ? STYLE[risk.style] ?? risk.style : "판정 3건 미만";
-  if (risk.risk_grade === "high") {
-    return { tone: "bad", title: `${head} — 최근 가이던스 미달이 잦고 폭이 큽니다 (판정 ${n}건, 적중률 ${hit}).`,
-      action: "미달한 가이던스의 원문과 실적을 먼저 확인하고, 진행 중인 가이던스의 진행률을 점검하세요." };
-  }
-  if (risk.risk_grade === "medium" && risk.style === "aggressive") {
-    return { tone: "warn", title: `${head} — 판정 ${n}건 중 ${hitCount(risk)}건만 지켰습니다 (적중률 ${hit}, 신뢰도 ${cred}, 성향 "공격적").`,
-      body: "가이던스를 실적보다 높게 제시하는 경향이 있습니다.",
-      action: "다음 실적 발표에서 매출·EPS 가이던스 달성 여부를 먼저 확인하세요." };
-  }
-  if (risk.risk_grade === "medium") {
-    return { tone: "warn", title: `${head} — 신뢰도는 ${cred}이지만 최근 미달이 있습니다 (판정 ${n}건, 적중률 ${hit}).`,
-      action: "미달한 지표와 폭을 확인하고, 진행 중인 가이던스의 다음 발표를 지켜보세요." };
-  }
-  return { tone: "ok", title: `${head} — 판정 ${n}건 중 ${hitCount(risk)}건을 지켰습니다 (신뢰도 ${cred}, 성향 "${style}").`,
-    action: "특별한 점검 사항이 없습니다. 다음 정기 갱신 때 변동만 확인하세요." };
-}
+export interface Insight { tone: Tone; title: string; body?: string; action?: string; points?: string[]; actions?: string[] }
 
 /** 점검 우선순위: 등급 높은 순 → 신뢰도 낮은 순 → 판정 대기 → 서비스 외 → 낮음. */
 export function riskRank(r: Risk): [number, number] {

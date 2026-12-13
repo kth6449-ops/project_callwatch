@@ -1,10 +1,26 @@
-import type { Portfolio } from "../api";
+import { useEffect, useState } from "react";
+import { api, type Portfolio } from "../api";
 import { InsightCard, Pill } from "../components/Bits";
-import { STYLE, pct1, reportInsight, riskLabel, riskRank } from "../format";
+import { STYLE, pct1, riskLabel, riskRank } from "../format";
+import { holdingInsight, portfolioInsights, type Reports } from "../insights";
 import { go } from "../hooks";
 
 /** S-05 리스크 분석 보고서: 등급별 종목 수, 5×5 매트릭스, 종목별 평가, 점검 순서와 대응 방안. */
 export default function Report({ pf }: { pf: Portfolio }) {
+  // 인사이트 계산에 쓸 종목 리포트(가이던스·판정). 판정 데이터가 있는 종목만 받는다
+  const covered = pf.holdings.filter((h) => h.company?.service_status === "service" && h.company.is_featured).map((h) => h.ticker);
+  const coveredKey = covered.join(",");
+  const [reports, setReports] = useState<Reports>({});
+  useEffect(() => {
+    let alive = true;
+    for (const t of covered) {
+      api.company(t).then((r) => { if (alive) setReports((prev) => ({ ...prev, [t]: r })); }).catch(() => { /* 점수만으로 요약 */ });
+    }
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coveredKey]);
+  const loadingReports = covered.some((t) => !reports[t]);
+  const overall = portfolioInsights(pf, reports);
   const order = [...pf.holdings].sort((a, b) => {
     const x = riskRank(a.risk), y = riskRank(b.risk);
     return x[0] - y[0] || x[1] - y[1];
@@ -45,11 +61,13 @@ export default function Report({ pf }: { pf: Portfolio }) {
             <td className="num">{g ? `${r.risk_likelihood} × ${r.risk_impact}` : "—"}</td><td><Pill v={riskLabel(r)} /></td></tr>;
         })}</tbody></table></div></div>
     </div>
-    <div className="pane"><h2>인사이트와 대응 방안 <span className="small muted">점검 우선순위 순</span></h2>
+    <div className="pane"><h2>포트폴리오 인사이트 <span className="small muted">{loadingReports ? "종목 데이터를 불러오는 중…" : "판정·점수 데이터에서 계산"}</span></h2>
+      {overall.map((i, k) => <InsightCard key={k} i={i} />)}</div>
+    <div className="pane"><h2>종목별 인사이트와 대응 방안 <span className="small muted">점검 우선순위 순</span></h2>
       {order.map((h, k) => {
-        const ins = reportInsight(h.ticker, h.risk);
+        const ins = holdingInsight(h.ticker, h.risk, reports[h.ticker]);
         return <InsightCard key={h.ticker} id={`it-${h.ticker}`} i={{ ...ins, title: `${k + 1}. ${ins.title}` }}>
-          {h.risk.risk_status === "graded" && h.risk.risk_grade !== "low" &&
+          {h.risk.risk_status !== "not_covered" &&
             <button className="link noprint" onClick={() => go(`#/results/${h.ticker}`)}>실적·인사이트 보기</button>}
         </InsightCard>;
       })}</div>

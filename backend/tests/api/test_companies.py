@@ -199,9 +199,15 @@ def client(cur, monkeypatch):
 
     from app.api.main import app
 
+    class NoCommit:         # 경로가 commit해도 테스트 트랜잭션은 끝나지 않게 한다
+        cursor = cur.connection.cursor
+
+        def commit(self):
+            pass
+
     @contextmanager
-    def shared():           # 경로가 같은 트랜잭션(되돌릴 연결)을 쓰게 한다
-        yield cur.connection
+    def shared(*args, **kwargs):    # 경로가 같은 트랜잭션(되돌릴 연결)을 쓰게 한다
+        yield NoCommit()
 
     monkeypatch.setattr(co, "connect", shared)
     return TestClient(app)
@@ -288,3 +294,30 @@ def test_tickers_and_status_routes(client):
     assert len(client.get("/tickers?q=zzt&limit=2").json()["results"]) == 2
     s = client.get("/status").json()
     assert s["status"] == "ok" and s["as_of"] >= "2026-12-10"
+
+
+@needs_db
+def test_each_user_has_a_separate_stored_portfolio(client):
+    assert [u["id"] for u in client.get("/users").json()] == ["user1", "user2", "user3"]
+    assert client.get("/users/user1/portfolio").json()["holdings"] == []
+    r = client.put("/users/user1/portfolio", json={"tickers": ["zzth", "ZZTN", "QQQZZ", "zzth"]})
+    assert r.status_code == 200
+    assert [h["ticker"] for h in r.json()["holdings"]] == ["ZZTH", "ZZTN"]      # 담은 순서, 중복·없는 티커 제외
+    assert r.json()["summary"] == {"high": 0, "medium": 0, "low": 1, "pending": 1, "not_covered": 0}
+    client.put("/users/user2/portfolio", json={"tickers": ["ZZTL"]})
+    assert [h["ticker"] for h in client.get("/users/user1/portfolio").json()["holdings"]] == ["ZZTH", "ZZTN"]
+    assert [h["ticker"] for h in client.get("/users/user2/portfolio").json()["holdings"]] == ["ZZTL"]
+    assert client.get("/users/user3/portfolio").json()["holdings"] == []
+    client.put("/users/user1/portfolio", json={"tickers": ["ZZTN", "ZZTC", "ZZTH"]})                # 순서 바꿔 다시 저장
+    assert [h["ticker"] for h in client.get("/users/user1/portfolio").json()["holdings"]] == ["ZZTN", "ZZTC", "ZZTH"]
+    assert client.put("/users/user1/portfolio", json={"tickers": []}).json()["holdings"] == []
+    assert [h["ticker"] for h in client.get("/users/user2/portfolio").json()["holdings"]] == ["ZZTL"]
+
+
+@needs_db
+def test_user_portfolio_rejects_unknown_user_and_bad_input(client):
+    assert client.get("/users/user4/portfolio").status_code == 404
+    assert client.put("/users/admin/portfolio", json={"tickers": ["ZZTN"]}).status_code == 404
+    assert client.put("/users/user1/portfolio", json={"tickers": ["ZZTN; drop table"]}).status_code == 422
+    assert client.put("/users/user1/portfolio", json={"tickers": ["A"] * 21}).status_code == 422
+    assert client.get("/users/user1/portfolio").json()["holdings"] == []        # 거절된 요청은 아무것도 저장하지 않는다
