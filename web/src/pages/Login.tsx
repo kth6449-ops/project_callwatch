@@ -19,11 +19,11 @@ export default function Login({ user, onLogin }: { user: string | null; onLogin:
         하지만 석 달 뒤 그 숫자가 정말 지켜졌는지까지 챙기기는 쉽지 않습니다.
         약속은 지난 공시에, 결과는 새 공시에 따로 있고, 챙겨야 할 종목은 한둘이 아니니까요.</p>
       <p className="turn">그래서 CallWatch가 대신 맞대어 봅니다.</p>
-      <ol className="flow">
+      <ul className="flow">
         <li><b>약속을 기록합니다</b><span>SEC 공시에서 경영진의 가이던스를 숫자로 뽑아 둡니다.</span></li>
         <li><b>실적으로 확인합니다</b><span>결과가 나오면 지켰는지, 얼마나 벗어났는지 판정합니다.</span></li>
         <li><b>먼저 볼 종목을 알려 드립니다</b><span>내 포트폴리오에서 약속을 자주 놓치는 기업과 다음 확인 시점을 짚어 드립니다.</span></li>
-      </ol>
+      </ul>
     </section>
     <form className="pane login" onSubmit={(e) => { e.preventDefault(); onLogin(id); }}>
       <div style={{ fontSize: 19, fontWeight: 700 }}>내 보유 종목은 약속을 지키고 있을까요?</div>

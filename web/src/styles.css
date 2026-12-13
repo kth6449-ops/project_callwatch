@@ -111,12 +111,10 @@ a{color:var(--accent)}
 .intro h1 .says{display:block;font-size:.62em;font-weight:400;font-style:italic;color:rgba(255,255,255,.78);margin-bottom:8px}
 .intro .lead{margin:0;max-width:640px;font-size:15.5px;line-height:1.75;color:rgba(255,255,255,.9);word-break:keep-all}
 .intro .turn{margin:6px 0 0;font-size:18px;font-weight:700;color:#fff}
-.intro .flow{list-style:none;counter-reset:step;margin:2px 0 0;padding:16px 0 0;width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid rgba(255,255,255,.28);text-align:left}
-.intro .flow li{counter-increment:step;margin:0;padding:0 20px;display:flex;flex-direction:column;gap:4px;border-left:1px solid rgba(255,255,255,.2)}
-.intro .flow li:first-child{border-left:0;padding-left:4px}
-.intro .flow li::before{content:"0" counter(step);font-size:12px;letter-spacing:1px;color:rgba(255,255,255,.6)}
+.intro .flow{list-style:none;margin:4px 0 0;padding:0;width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px 32px;text-align:center}
+.intro .flow li{margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .intro .flow b{font-size:15.5px;color:#fff}
 .intro .flow span{font-size:13.5px;line-height:1.6;color:rgba(255,255,255,.84);word-break:keep-all}
 .login-wrap .credit{max-width:760px;text-align:center;line-height:1.6;word-break:keep-all}
-@media (max-width:760px){.intro .flow{grid-template-columns:1fr;gap:12px}.intro .flow li{border-left:0;padding:0 4px}}
+@media (max-width:760px){.intro .flow{grid-template-columns:1fr;gap:14px}}
 .login{word-break:keep-all;text-wrap:balance}
