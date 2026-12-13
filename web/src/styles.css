@@ -109,7 +109,8 @@ a{color:var(--accent)}
 .intro .brand{font-size:15px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,.82)}
 .intro h1{font-size:clamp(24px,3.6vw,38px);line-height:1.32;color:#fff;text-wrap:balance;word-break:keep-all;text-shadow:0 2px 18px rgba(0,0,0,.45)}
 .intro h1 .says{display:block;font-size:.62em;font-weight:400;font-style:italic;color:rgba(255,255,255,.78);margin-bottom:8px}
-.intro .lead{margin:0;max-width:640px;font-size:15.5px;line-height:1.75;color:rgba(255,255,255,.9);word-break:keep-all}
+.intro .lead span{display:block}
+.intro .lead{margin:0;max-width:none;font-size:15.5px;line-height:1.75;color:rgba(255,255,255,.9);word-break:keep-all}
 .intro .turn{margin:6px 0 0;font-size:18px;font-weight:700;color:#fff}
 .intro .flow{list-style:none;margin:4px 0 0;padding:0;width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px 32px;text-align:center}
 .intro .flow li{margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
