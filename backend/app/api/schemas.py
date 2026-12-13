@@ -77,6 +77,11 @@ class TickerSearchResponse(BaseModel):
     results: list[TickerInfo]
 
 
+class TickerBrowseResponse(BaseModel):
+    results: list[TickerInfo]
+    next: str | None = Field(description="다음 쪽을 받을 때 after에 넣는 티커. 마지막 쪽이면 null")
+
+
 class Risk(BaseModel):
     risk_status: str = Field(description="graded 등급 산정 / pending 판정 대기 / not_covered 서비스 외")
     risk_grade: str | None = Field(None, description="low / medium / high. graded일 때만")

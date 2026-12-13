@@ -156,6 +156,7 @@ GET  /status → { "status": "ok", "as_of", "last_collected_at" }
 - **실적 추이**: 최초 보고값 중 기간 80~100일인 분기 값만. 12개월 합계가 FY로 저장된 행(R-023)은 빠진다
 - **포트폴리오 점수**: `portfolio_score(cur, owner)`는 쓰지 않았다(엔진이 main에 없고 `portfolio_holding`에 써야 한다). 화면은 등급별 종목 수(`summary`)를 보여 준다. 비중 가중 점수가 필요하면 C와 협의
 - 없는 종목은 `/companies`가 404, `/portfolio`는 `found: false`로 돌려준다
+- **전 종목 넘겨 보기 (12-13)**: `GET /tickers/all?start=M&after=MSFT&limit=100` → `{ "results": [{종목}], "next": "다음 쪽의 after" | null }`. 티커 알파벳 순
 - **사용자별 포트폴리오 (12-13)**: 발표용 고정 사용자 3명(`user1`·`user2`·`user3`, 화면 표기 유저 1~3). `GET /users`, `GET /users/{user_id}/portfolio`, `PUT /users/{user_id}/portfolio {"tickers": [...]}`(0~20개, 목록 전체를 바꿔 저장). 응답은 `/portfolio`와 같다. `portfolio_holding`에 `owner = 'demo:user1'`처럼 저장하고 담은 순서는 `updated_at`에 둔다. 종목 목록에 없는 티커는 저장하지 않는다. API가 DB에 쓰는 곳은 이 테이블뿐이다
 
 ## 4. 미확인·결정 대기

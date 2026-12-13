@@ -93,3 +93,13 @@ a{color:var(--accent)}
 .ins .dolabel{font-weight:700;color:var(--ink)}
 .insgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px}
 @media print{.nav{position:static}.scrollbox{max-height:none;overflow:visible}}
+
+/* 화면 배경: 사진(투명도 60%) 위에 남색 그라데이션. 내용은 불투명한 카드 위에 둔다 */
+.pagebg{position:fixed;inset:0;z-index:-1;background:#0c1130}
+.pagebg::before{content:"";position:absolute;inset:0;background-image:var(--page-bg);background-size:cover;background-position:center;opacity:.6}
+.pagebg::after{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(12,17,48,.86) 0%,rgba(27,37,89,.42) 45%,rgba(12,17,48,.9) 100%)}
+.pagehead{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 16px}
+.pagebg~footer{color:rgba(255,255,255,.85)}
+.browse{max-height:460px}
+.browse .res{padding:9px 10px}
+@media print{.pagebg{display:none}.pagebg~footer{color:var(--muted)}.pagehead{border:0;padding:0}}

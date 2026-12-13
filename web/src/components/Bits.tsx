@@ -34,7 +34,7 @@ export function Nav({ step, user, first, enabled, onLogout }:
         strokeLinejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /></svg>홈</button>
     <div className="steps">{items.map(([n, label, href]) =>
       <button key={n} className={step === n ? "on" : ""} aria-current={step === n ? "page" : undefined}
-        disabled={n > 1 && !enabled} onClick={() => go(href)}>{n} {label}</button>)}</div>
+        disabled={n > 1 && !enabled} onClick={() => go(href)}>{label}</button>)}</div>
     <span className="user">{user} · <button onClick={onLogout}>사용자 바꾸기</button></span></nav>;
 }
 

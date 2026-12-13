@@ -80,6 +80,9 @@ export const userName = (id: string | null) => USERS.find((u) => u.id === id)?.n
 export const api = {
   status: () => call<Status>("/status"),
   tickers: (q: string) => call<{ q: string; results: TickerInfo[] }>(`/tickers?q=${encodeURIComponent(q)}&limit=10`),
+  /** 전 종목을 알파벳 순으로 한 쪽씩. start는 그 글자부터, after는 앞 쪽의 next. */
+  tickersAll: (start: string, after: string) =>
+    call<{ results: TickerInfo[]; next: string | null }>(`/tickers/all?start=${encodeURIComponent(start)}&after=${encodeURIComponent(after)}&limit=100`),
   portfolio: (tickers: string[]) => call<Portfolio>("/portfolio", post({ tickers })),
   /** 종목 리포트. 같은 종목을 여러 화면이 쓰므로 한 번 받은 결과를 세션 동안 재사용한다. 실패한 요청은 버린다. */
   company: (ticker: string) => {
